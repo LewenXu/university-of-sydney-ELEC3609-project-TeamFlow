@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django
+*.sqlite3
+*.sqlite3-*
+cache/
+staticfiles/
+media/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node / React
+node_modules/
+dist/
+coverage/
+
+# Browser test artifacts
+playwright-report/
+playwright-chrome-report/
+test-results/
+test-results-chrome/
+
+# IDE
+.vscode/
+.idea/
+
+# OS and logs
+.DS_Store
+Thumbs.db
+*.log
