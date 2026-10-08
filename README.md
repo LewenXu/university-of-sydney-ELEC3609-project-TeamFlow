@@ -1,158 +1,248 @@
-# TeamFlow — ELEC3609/9609 Group09
+# TeamFlow Full-Stack Platform
 
-## Project Overview
+TeamFlow is an internet-facing league and team-management application built with Django REST Framework and React. It provides three role-specific experiences in one system: a public supporter site, a manager workspace, and a custom administrator control panel.
 
-TeamFlow is a full-stack football team management application developed for ELEC3609/9609 at the University of Sydney.
+The application implements the submitted Assignment 1 SRS through Django models, database constraints, transactional services, AJAX APIs, and a responsive React interface. See the [28-requirement implementation map](docs/SRS_IMPLEMENTATION.md) for acceptance evidence.
 
-Planned features include team discovery, user accounts, supporter favourites, manager workflows, player rosters, announcements, and administrative functions.
+## What the application does
 
-The current version is the project foundation. Business functionality will be introduced through separate feature branches.
+### Supporters
 
-## Technology Stack
+- Browse and search active clubs without a page reload.
+- Inspect full rosters, the five active slots, manager details, and waitlist depth.
+- Register, sign in, edit a profile, and keep a session in HttpOnly cookies.
+- Add and remove favourites explicitly; the dashboard retains inactive and archived favourites with their status and removal controls.
+- Read published league announcements.
+- View current Sydney match-day weather from Open-Meteo, with a persistent cache and safe stale-data fallback.
 
-- Backend: Python 3.11, Django 5.2.6, Django REST Framework
-- Frontend: React 19, Vite 7, JavaScript, CSS
-- Database: SQLite for local development
-- Version Control: Git and USYD GitHub
+### Managers
 
-Python dependency versions are listed in `requirements.txt`.
+- Sign in with an email, username, or preserved legacy manager ID.
+- Accept an eligible team appointment only while unassigned, or withdraw from the current appointment before choosing another club.
+- Sign players to a team waitlist.
+- Assign eligible players to empty positions among five active slots; conflicts are rejected without changing the lineup.
+- Return a player to the waitlist without deleting the player or changing team ownership.
 
-Frontend dependencies are specified in `frontend/package.json` and locked in `frontend/package-lock.json`.
+### League administrators
 
-## Project Structure
+- Use an independent `/control/login` entry point and role-protected APIs.
+- View operational metrics, roster distribution, account roles, and recent activity.
+- View and edit supporter/manager accounts and teams; assign, atomically replace, or remove manager appointments. Administrator accounts are provisioned through trusted management commands.
+- Manage players and announcements as optional extensions through the same limited control panel.
+- Filter and paginate records and export an audit page as CSV.
+- Review append-only audit records for privileged mutations.
 
-- `backend/`: Django backend application
-- `backend/teamflow_config/`: Django settings and routing
-- `frontend/`: React and Vite application
-- `frontend/src/`: Frontend source code
-- `docs/`: Project documentation
-- `scripts/`: Development scripts
-- `requirements.txt`: Python dependencies
-- `.gitignore`: Ignored local and generated files
+## Architecture
 
-## Prerequisites
+| Layer | Implementation |
+| --- | --- |
+| Presentation | React 19, React Router, responsive CSS, Axios AJAX |
+| API/application | Django 5.2, Django REST Framework, domain service layer |
+| Persistence | Django ORM, migrations, SQLite for local/demo deployment |
+| Authentication | SimpleJWT in HttpOnly cookies, revocable login sessions, CSRF, role permissions, shared throttling, temporary lockout |
+| Interoperability | JSON REST, XML league feed, SOAP XML envelope, Open-Meteo integration |
+| Operations | Custom admin UI, audit records, health endpoint, Docker, Nginx, Gunicorn |
 
-Install Python 3.11, Node.js 24, npm 11, and Git.
+The main directories are:
 
-The following commands assume Windows PowerShell and the repository root directory.
+```text
+TeamFlow-FullStack/
+|-- backend/backend/
+|   |-- backend/                 # Django settings and root routes
+|   |-- core/                    # Models, services, public/manager APIs, XML/SOAP
+|   `-- administration_panel/   # Custom administrator APIs
+|-- frontend/
+|   |-- src/pages/public/
+|   |-- src/pages/manager/
+|   |-- src/pages/admin/
+|   `-- e2e/                    # Playwright browser tests
+|-- docs/
+|-- scripts/run_dev.py
+|-- requirements.txt
+`-- docker-compose.yml
+```
 
-## Backend Installation
+See [Architecture](docs/ARCHITECTURE.md), [API reference](docs/API.md), [testing](docs/TESTING.md), [feature migration](docs/FEATURE_MIGRATION.md), and [SRS implementation](docs/SRS_IMPLEMENTATION.md) for reviewable implementation evidence.
 
-1. Create a virtual environment:
+## Direct dependencies
 
-   `py -3.11 -m venv backend\.venv`
+Backend dependencies are pinned in `requirements.txt`:
 
-2. Install dependencies:
+| Package | Version | Purpose |
+| --- | ---: | --- |
+| Django | 5.2.6 | Web framework, ORM, migrations, security middleware |
+| djangorestframework | 3.16.1 | JSON API views, serializers, permissions, throttling |
+| djangorestframework-simplejwt | 5.5.1 | JWT access/refresh tokens and refresh-token blacklist |
+| django-cors-headers | 4.9.0 | Credentialed development-origin handling |
+| gunicorn | 23.0.0 | Production WSGI server |
+| coverage | 7.10.6 | Backend line and branch coverage |
 
-   `.\backend\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+Frontend direct dependencies are declared in `frontend/package.json` and locked by `frontend/package-lock.json`:
 
-3. Apply Django database migrations:
+| Package | Declared version | Purpose |
+| --- | ---: | --- |
+| React / React DOM | ^19.1.1 | Component UI |
+| React Router DOM | ^7.9.1 | Public, manager, and admin routes |
+| Axios | ^1.12.2 | AJAX client, cookies, CSRF, token refresh |
+| React Icons | ^5.0.1 | Interface icons |
+| Vite | ^7.1.6 | Development and production build |
+| Playwright | ^1.61.1 | Chromium and Firefox end-to-end tests |
+| ESLint | ^9.35.0 | Static analysis and React hooks checks |
 
-   `.\backend\.venv\Scripts\python.exe backend\manage.py migrate`
+## Local setup
 
-## Frontend Installation
+Prerequisites: Python 3.11 or newer, Node.js 20 or newer, and npm.
 
-Install dependencies with:
+### 1. Configure an optional explicit development secret
 
-`npm.cmd --prefix frontend ci`
+Local debug mode has a clearly marked development-only fallback secret. To override it for the current terminal, generate and export a random value:
 
-## Environment Configuration
+Windows PowerShell:
 
-Django uses two environment variables:
+```powershell
+$env:DJANGO_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
 
-- `DJANGO_DEBUG`: defaults to `true` for local development.
-- `DJANGO_SECRET_KEY`: required when `DJANGO_DEBUG=false`.
+macOS/Linux:
 
-For local development:
+```bash
+export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+```
 
-`$env:DJANGO_DEBUG = "true"`
+The `.env.example` file is consumed by Docker Compose. Django does not silently load it during a local `manage.py` run.
 
-The default development secret key must never be used for production.
+### 2. Start Django
 
-Do not commit real secrets, authentication tokens, or `.env` files.
+Windows PowerShell:
 
-## Running the Application
+```powershell
+python -m venv venv
+./venv/Scripts/Activate.ps1
+pip install -r requirements.txt
+Set-Location backend/backend
+python manage.py migrate
+python manage.py seed_demo --reset-passwords
+python manage.py runserver
+```
 
-Run the backend in one PowerShell terminal:
+macOS/Linux:
 
-`.\backend\.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8000`
+```bash
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cd backend/backend
+python manage.py migrate
+python manage.py seed_demo --reset-passwords
+python manage.py runserver
+```
 
-Run the frontend in a second PowerShell terminal:
+Django listens on `http://127.0.0.1:8000` by default.
 
-`npm.cmd --prefix frontend run dev`
+### 3. Start React in another terminal
 
-Open http://127.0.0.1:5173/ to access the React frontend.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-Django's health endpoint is http://127.0.0.1:8000/api/health/.
+Open `http://127.0.0.1:5173`. Vite proxies `/api` and `/services` to Django. After installing dependencies and applying migrations, `python scripts/run_dev.py` can also start both development servers from the repository root.
 
-Vite proxies requests beginning with `/api` to Django on port 8000.
+## Environment variables
 
-## Testing
+| Variable | Development default | Purpose |
+| --- | --- | --- |
+| `TEAMFLOW_ENV` | `development` | Set to `production` to enable strict startup guardrails. |
+| `DJANGO_SECRET_KEY` | Local debug-only fallback | Required in production; use a random value of at least 50 characters. |
+| `DJANGO_DEBUG` | `True` outside production | Must be `False` in production. |
+| `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated HTTP host names; explicit value required in production. |
+| `FRONTEND_ORIGINS` | Local Vite origins | Comma-separated CORS/CSRF origins; production values must use HTTPS. |
+| `TEAMFLOW_DB_PATH` | `backend/backend/db.sqlite3` | SQLite database path. |
+| `TEAMFLOW_CACHE_DIR` | `backend/backend/cache` | Shared file cache for throttles across Gunicorn workers. |
+| `TEAMFLOW_TIME_ZONE` | `Australia/Sydney` | Django time zone. |
+| `TEAMFLOW_SECURE_COOKIES` | Production-aware | Enables secure session, CSRF, and JWT cookies. Required in production. |
+| `TEAMFLOW_SSL_REDIRECT` | Production-aware | Redirects public traffic to HTTPS. Required in production. |
+| `TEAMFLOW_HSTS_SECONDS` | `31536000` in production | HTTP Strict Transport Security lifetime. |
+| `TEAMFLOW_HSTS_INCLUDE_SUBDOMAINS` | `True` in production | Applies HSTS to subdomains. |
+| `TEAMFLOW_HSTS_PRELOAD` | `True` in production | Adds the HSTS preload directive. |
+| `TEAMFLOW_SEED_DEMO` | `False` | Docker-only opt-in for one-time demo seeding. |
+| `EXTERNAL_API_TIMEOUT_SECONDS` | `3` | Open-Meteo request timeout. |
+| `EXTERNAL_WEATHER_CACHE_SECONDS` | `1800` | Lifetime of a fresh weather snapshot. |
 
-Django system check:
+Open-Meteo does not require an API key for this non-commercial demo endpoint. The application validates its response, limits response size and request time, stores successful snapshots, serves a stale snapshot during a provider outage, and returns a safe unavailable response when no snapshot exists.
 
-`.\backend\.venv\Scripts\python.exe backend\manage.py check`
+## Demo accounts
 
-Django foundation tests:
+The seed command creates local demonstration accounts:
 
-`.\backend\.venv\Scripts\python.exe backend\manage.py test teamflow_config.tests`
+| Role | Sign-in identifier | Password | Entry point |
+| --- | --- | --- | --- |
+| Supporter | `fan@teamflow.demo` | `Fan@12345` | `/login` |
+| Manager | `12345` | `Manager@123` | `/login` |
+| Administrator | `admin@teamflow.demo` | `Admin@12345` | `/control/login` |
 
-Frontend production build:
+Additional legacy manager IDs are `1`, `34896`, `678`, and `912`, each with the local demo password `Manager@123`. Demo credentials are for local assessment only. Do not seed them in a public deployment.
 
-`npm.cmd --prefix frontend run build`
+## Verification
 
-## Git Workflow
+Run backend checks and tests:
 
-Each feature is developed on a separate Git branch.
+```bash
+cd backend/backend
+python manage.py makemigrations --check --dry-run
+python manage.py check
+python -m coverage erase
+python -m coverage run --branch --source=core,administration_panel manage.py test
+python -m coverage report -m --omit="*/migrations/*,*/test/*,*/test*.py" --fail-under=85
+```
 
-1. Synchronise the local `main` branch.
-2. Create a descriptive feature branch.
-3. Implement and test the relevant functionality.
-4. Create meaningful Git commits.
-5. Push the feature branch to the Group09 repository.
-6. Open a Pull Request targeting `main`.
-7. Request review from another team member.
-8. Merge after review and approval.
+Run frontend static checks and the production build:
 
-Examples of planned branches:
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
 
-- `chore/bootstrap`
-- `feat/database-models`
-- `feat/authentication`
-- `feat/public-teams`
-- `feat/manager-roster`
-- `feat/admin-panel`
+Install both browser engines once:
 
-All contributors must use their own USYD GitHub accounts.
+```bash
+cd frontend
+npx playwright install chromium firefox
+```
 
-## Current Implementation Status
+Then run the isolated browser suite from the repository root with the virtual environment activated:
 
-Completed:
+```bash
+python scripts/run_e2e.py
+```
 
-- Django project initialisation
-- React and Vite project initialisation
-- Django health-check API
-- Initial Django unit test
-- Frontend production build
-- Local backend and frontend HTTP integration checks
+The runner creates and seeds a temporary database, starts its own Django/Vite services, and stops them after Chromium/Firefox checks. It keeps browser-test mutations separate from the application database. The verified SRS regression baseline is 110 backend tests with 95% combined application line/branch coverage.
 
-Planned:
+The detailed test matrix and release checks are in [docs/TESTING.md](docs/TESTING.md).
 
-- Database models
-- Authentication and authorisation
-- Public team discovery
-- Supporter features
-- Manager features
-- Custom administrator interface
-- External API integration
-- Comprehensive backend testing
+## Docker
 
-## Notes
+```bash
+cp .env.example .env
+# Replace DJANGO_SECRET_KEY in .env first.
+docker compose up --build
+```
 
-This project currently targets local development.
+On Windows PowerShell, use `Copy-Item .env.example .env` for the first command. Open `http://localhost:8080`. Nginx serves the compiled React application and proxies REST, XML, and SOAP routes to a health-checked Gunicorn service. SQLite data and the shared throttle cache live in the named Docker volume.
 
-Production deployment is not required for the assignment.
+The Compose profile is intentionally a local HTTP demo profile. For an internet deployment, terminate HTTPS at a trusted proxy, set `TEAMFLOW_ENV=production`, supply a strong secret and explicit host/origin values, enable secure cookies and HTTPS redirect, and run `python manage.py check --deploy` in that environment.
 
-Do not commit virtual environments, `node_modules`, build outputs, local SQLite databases, or secrets.
+## Main interfaces
 
-The current foundation is not the final application.
+- Application: `/`
+- Supporter login: `/login`
+- Manager workspace: `/manager`
+- Custom administrator login: `/control/login`
+- REST API: `/api/`
+- Health check: `/api/health/`
+- Match-day weather: `/api/weather/`
+- XML feed: `/services/league.xml`
+- SOAP endpoint: `/services/league.soap`

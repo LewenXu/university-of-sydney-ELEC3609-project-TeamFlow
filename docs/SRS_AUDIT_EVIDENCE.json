@@ -1,0 +1,211 @@
+{
+  "scope": "isolated temporary test database; no application database changes",
+  "total": 30,
+  "conformant": 3,
+  "results": [
+    {
+      "case": "PUB-01 homepage all active teams",
+      "expected": 7,
+      "observed": 4,
+      "conformant": false
+    },
+    {
+      "case": "MGR-01 reject already assigned manager",
+      "expected": "4xx and original team",
+      "observed": {
+        "status": 200,
+        "switched": true
+      },
+      "conformant": false
+    },
+    {
+      "case": "MGR-05 reject occupied slot",
+      "expected": "4xx and original player remains",
+      "observed": {
+        "status": 200,
+        "old_player_remains": false
+      },
+      "conformant": false
+    },
+    {
+      "case": "MGR-05 reject already allocated player",
+      "expected": "4xx and slot stays 1",
+      "observed": {
+        "status": 200,
+        "slot": 2
+      },
+      "conformant": false
+    },
+    {
+      "case": "MGR-04 create ACTIVE player only",
+      "expected": "reject status override or create ACTIVE",
+      "observed": {
+        "status": 201,
+        "player_status": "INJURED"
+      },
+      "conformant": false
+    },
+    {
+      "case": "MGR-03/06 full roster and waitlist",
+      "expected": true,
+      "observed": false,
+      "conformant": false
+    },
+    {
+      "case": "MGR-02/ADM-07 clear assignment on inactive",
+      "expected": null,
+      "observed": 1,
+      "conformant": false
+    },
+    {
+      "case": "MGR-03 deny inactive team roster access",
+      "expected": "4xx",
+      "observed": 200,
+      "conformant": false
+    },
+    {
+      "case": "SUP-03 idempotent add",
+      "expected": true,
+      "observed": false,
+      "conformant": false
+    },
+    {
+      "case": "SUP-05 show archived favourite",
+      "expected": true,
+      "observed": false,
+      "conformant": false
+    },
+    {
+      "case": "SUP-04 remove archived favourite",
+      "expected": "2xx and deleted",
+      "observed": {
+        "status": 404,
+        "still_exists": true
+      },
+      "conformant": false
+    },
+    {
+      "case": "AUTH-03 supporter-only favourite write",
+      "expected": 403,
+      "observed": 200,
+      "conformant": false
+    },
+    {
+      "case": "DB appointed_at NULL when unassigned",
+      "expected": null,
+      "observed": "2026-10-08 02:57:30.776511+00:00",
+      "conformant": false
+    },
+    {
+      "case": "ADM-08 reject inactive manager",
+      "expected": "4xx",
+      "observed": 200,
+      "conformant": false
+    },
+    {
+      "case": "ADM-09 replace action implemented",
+      "expected": "supported atomic replacement operation",
+      "observed": {
+        "status": 400,
+        "detail": "Unsupported action."
+      },
+      "conformant": false
+    },
+    {
+      "case": "DB withdrawal clears appointed_at",
+      "expected": null,
+      "observed": "2026-10-08 02:57:30.776511+00:00",
+      "conformant": false
+    },
+    {
+      "case": "ADM-02 selected-account detail GET",
+      "expected": 200,
+      "observed": 405,
+      "conformant": false
+    },
+    {
+      "case": "ADM-05 founded year 1799 rejected",
+      "expected": 400,
+      "observed": 201,
+      "conformant": false
+    },
+    {
+      "case": "ADM-05 founded year 2101 rejected",
+      "expected": 400,
+      "observed": 201,
+      "conformant": false
+    },
+    {
+      "case": "ADM-05 status and colour required",
+      "expected": 400,
+      "observed": 201,
+      "conformant": false
+    },
+    {
+      "case": "AUTH-01 first and last names required",
+      "expected": 400,
+      "observed": 201,
+      "conformant": false
+    },
+    {
+      "case": "AUTH-01 password similar to username rejected",
+      "expected": 400,
+      "observed": 201,
+      "conformant": false
+    },
+    {
+      "case": "AUTH-01 valid 8-character password accepted",
+      "expected": 201,
+      "observed": 400,
+      "conformant": false
+    },
+    {
+      "case": "DB slot CHECK 1..5",
+      "expected": "database rejects 6",
+      "observed": 6,
+      "conformant": false
+    },
+    {
+      "case": "DB jersey CHECK 1..99",
+      "expected": "database rejects 100",
+      "observed": 100,
+      "conformant": false
+    },
+    {
+      "case": "AUTH-04 old access token revoked on logout",
+      "expected": 401,
+      "observed": {
+        "logout": 205,
+        "replay": 200
+      },
+      "conformant": false
+    },
+    {
+      "case": "PUB-02 trimmed case-insensitive search",
+      "expected": 5,
+      "observed": 5,
+      "conformant": true
+    },
+    {
+      "case": "PUB-03 archived public detail hidden",
+      "expected": 404,
+      "observed": 404,
+      "conformant": true
+    },
+    {
+      "case": "SUP-02 invalid profile colour rejected",
+      "expected": 400,
+      "observed": 400,
+      "conformant": true
+    },
+    {
+      "case": "DB player update + slot removal atomic rollback",
+      "expected": "ACTIVE preserved after removal failure",
+      "observed": {
+        "player_status": "INJURED",
+        "slot_remains": true
+      },
+      "conformant": false
+    }
+  ]
+}

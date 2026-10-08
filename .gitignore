@@ -1,42 +1,20 @@
-# Python
 __pycache__/
 *.py[cod]
-.venv/
-venv/
-.pytest_cache/
+*.sqlite3
 .coverage
 htmlcov/
-
-# Django
-*.sqlite3
-*.sqlite3-*
 cache/
 staticfiles/
 media/
-
-# Environment and secrets
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# Node / React
+venv/
+.venv/
 node_modules/
 dist/
-coverage/
-
-# Browser test artifacts
 playwright-report/
-playwright-chrome-report/
 test-results/
-test-results-chrome/
-
-# IDE
-.vscode/
-.idea/
-
-# OS and logs
+*.log
 .DS_Store
 Thumbs.db
-*.log
+frontend/test-results-chrome/
+frontend/playwright-chrome-report/
