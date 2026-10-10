@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backend/backend /app
+COPY backend /app
 RUN mkdir -p /app/data /app/data/cache /app/staticfiles \
     && addgroup --system teamflow \
     && adduser --system --ingroup teamflow teamflow \

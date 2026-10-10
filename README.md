@@ -46,11 +46,12 @@ The application implements the submitted Assignment 1 SRS through Django models,
 The main directories are:
 
 ```text
-TeamFlow-FullStack/
-|-- backend/backend/
-|   |-- backend/                 # Django settings and root routes
+Thu-13-16-Group09/
+|-- backend/
+|   |-- manage.py                # Django command entry point
+|   |-- backend/                 # Django settings, root routes, and legacy test files
 |   |-- core/                    # Models, services, public/manager APIs, XML/SOAP
-|   `-- administration_panel/   # Custom administrator APIs
+|   `-- administration_panel/    # Custom administrator APIs
 |-- frontend/
 |   |-- src/pages/public/
 |   |-- src/pages/manager/
@@ -91,7 +92,9 @@ Frontend direct dependencies are declared in `frontend/package.json` and locked 
 
 ## Local setup
 
-Prerequisites: Python 3.11 or newer, Node.js 20 or newer, and npm.
+Prerequisites: Python 3.11 or newer, Node.js 20.19.x or newer in the 20.x series, or Node.js 22.12 or newer, and npm (the Node.js requirement comes from the locked Vite dependencies).
+
+Start each command block below from the repository root unless another directory is stated. On macOS/Linux, use `python3` instead of `python` before activating the virtual environment if that is how Python is installed.
 
 ### 1. Configure an optional explicit development secret
 
@@ -109,7 +112,7 @@ macOS/Linux:
 export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
 ```
 
-The `.env.example` file is consumed by Docker Compose. Django does not silently load it during a local `manage.py` run.
+Django does not automatically load `.env` or `.env.example` during a local `manage.py` run; export any overrides in the terminal running Django. For Docker Compose, copy `.env.example` to `.env`; only variables referenced with `${...}` in `docker-compose.yml` are read from it. Other container settings are fixed in the Compose file.
 
 ### 2. Start Django
 
@@ -119,7 +122,7 @@ Windows PowerShell:
 python -m venv venv
 ./venv/Scripts/Activate.ps1
 pip install -r requirements.txt
-Set-Location backend/backend
+Set-Location backend
 python manage.py migrate
 python manage.py seed_demo --reset-passwords
 python manage.py runserver
@@ -131,7 +134,7 @@ macOS/Linux:
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cd backend/backend
+cd backend
 python manage.py migrate
 python manage.py seed_demo --reset-passwords
 python manage.py runserver
@@ -147,7 +150,9 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. Vite proxies `/api` and `/services` to Django. After installing dependencies and applying migrations, `python scripts/run_dev.py` can also start both development servers from the repository root.
+Open `http://127.0.0.1:5173`. Vite proxies `/api` and `/services` to Django at `http://127.0.0.1:8000` by default. Keep port 5173 available: if Vite selects another port, update `FRONTEND_ORIGINS` in the Django terminal to match and restart Django.
+
+Use the two-terminal instructions above on this branch. `scripts/run_dev.py` still starts Django from `backend/backend`, which no longer contains `manage.py`, so the combined launcher currently fails to start the backend.
 
 ## Environment variables
 
@@ -158,15 +163,16 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api` and `/services` to Django. Aft
 | `DJANGO_DEBUG` | `True` outside production | Must be `False` in production. |
 | `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated HTTP host names; explicit value required in production. |
 | `FRONTEND_ORIGINS` | Local Vite origins | Comma-separated CORS/CSRF origins; production values must use HTTPS. |
-| `TEAMFLOW_DB_PATH` | `backend/backend/db.sqlite3` | SQLite database path. |
-| `TEAMFLOW_CACHE_DIR` | `backend/backend/cache` | Shared file cache for throttles across Gunicorn workers. |
+| `TEAMFLOW_DB_PATH` | `backend/db.sqlite3` | SQLite database path. |
+| `TEAMFLOW_CACHE_DIR` | `backend/cache` | Shared file cache for throttles across Gunicorn workers. |
 | `TEAMFLOW_TIME_ZONE` | `Australia/Sydney` | Django time zone. |
 | `TEAMFLOW_SECURE_COOKIES` | Production-aware | Enables secure session, CSRF, and JWT cookies. Required in production. |
 | `TEAMFLOW_SSL_REDIRECT` | Production-aware | Redirects public traffic to HTTPS. Required in production. |
 | `TEAMFLOW_HSTS_SECONDS` | `31536000` in production | HTTP Strict Transport Security lifetime. |
 | `TEAMFLOW_HSTS_INCLUDE_SUBDOMAINS` | `True` in production | Applies HSTS to subdomains. |
 | `TEAMFLOW_HSTS_PRELOAD` | `True` in production | Adds the HSTS preload directive. |
-| `TEAMFLOW_SEED_DEMO` | `False` | Docker-only opt-in for one-time demo seeding. |
+| `TEAMFLOW_SEED_DEMO` | Not used by local Django | Docker startup defaults to `False`, but the supplied Compose file fixes it to `True` for one-time demo seeding. |
+| `TEAMFLOW_API_URL` | `http://127.0.0.1:8000` | Vite proxy target; set in the frontend terminal if Django uses a different address. |
 | `EXTERNAL_API_TIMEOUT_SECONDS` | `3` | Open-Meteo request timeout. |
 | `EXTERNAL_WEATHER_CACHE_SECONDS` | `1800` | Lifetime of a fresh weather snapshot. |
 
@@ -174,7 +180,7 @@ Open-Meteo does not require an API key for this non-commercial demo endpoint. Th
 
 ## Demo accounts
 
-The seed command creates local demonstration accounts:
+The seed command creates local demonstration accounts. `--reset-passwords` also restores the passwords below for existing demo users. Rerunning the seed command restores seeded teams, manager appointments, players, and active slots, so use it for demo setup rather than to preserve edited demo data:
 
 | Role | Sign-in identifier | Password | Entry point |
 | --- | --- | --- | --- |
@@ -186,10 +192,10 @@ Additional legacy manager IDs are `1`, `34896`, `678`, and `912`, each with the 
 
 ## Verification
 
-Run backend checks and tests:
+From the repository root with the virtual environment activated, run backend checks and tests:
 
 ```bash
-cd backend/backend
+cd backend
 python manage.py makemigrations --check --dry-run
 python manage.py check
 python -m coverage erase
@@ -197,7 +203,7 @@ python -m coverage run --branch --source=core,administration_panel manage.py tes
 python -m coverage report -m --omit="*/migrations/*,*/test/*,*/test*.py" --fail-under=85
 ```
 
-Run frontend static checks and the production build:
+In a terminal at the repository root, run frontend static checks and the production build:
 
 ```bash
 cd frontend
@@ -206,7 +212,7 @@ npm run lint
 npm run build
 ```
 
-Install both browser engines once:
+From the repository root, install both browser engines once after `npm ci`:
 
 ```bash
 cd frontend
@@ -219,11 +225,15 @@ Then run the isolated browser suite from the repository root with the virtual en
 python scripts/run_e2e.py
 ```
 
-The runner creates and seeds a temporary database, starts its own Django/Vite services, and stops them after Chromium/Firefox checks. It keeps browser-test mutations separate from the application database. The verified SRS regression baseline is 110 backend tests with 95% combined application line/branch coverage.
+The runner creates and seeds a temporary database, starts its own Django/Vite services, and stops them after Chromium/Firefox checks. It keeps browser-test mutations separate from the application database. The 110-test / 95% coverage result recorded in `docs/TESTING.md` is a historical baseline. Current default Django discovery finds 50 tests: additional test files remain under `backend/backend/core/test/` and `backend/backend/administration_panel/` and are not included by the default command. Do not treat that command as verification of the historical full suite; the 85% coverage gate may fail until test discovery is repaired.
 
-The detailed test matrix and release checks are in [docs/TESTING.md](docs/TESTING.md).
+The detailed test matrix and historical release checks are in [docs/TESTING.md](docs/TESTING.md). Its `backend/backend` command paths are outdated; use the `backend` directory shown here.
 
 ## Docker
+
+The backend image copies `backend/` into `/app`, placing `manage.py`, the Django settings package, `core`, and `administration_panel` in the working directory. Local database, cache, media, and collected static files are excluded from the build context.
+
+From the repository root, start the local demo with Docker Compose:
 
 ```bash
 cp .env.example .env
@@ -231,9 +241,11 @@ cp .env.example .env
 docker compose up --build
 ```
 
-On Windows PowerShell, use `Copy-Item .env.example .env` for the first command. Open `http://localhost:8080`. Nginx serves the compiled React application and proxies REST, XML, and SOAP routes to a health-checked Gunicorn service. SQLite data and the shared throttle cache live in the named Docker volume.
+On Windows PowerShell, use `Copy-Item .env.example .env` for the first command. The configured application URL is `http://localhost:8080`. Nginx is configured to serve the compiled React application and proxy REST, XML, and SOAP routes to Gunicorn. SQLite data and the shared throttle cache use the named Docker volume.
 
-The Compose profile is intentionally a local HTTP demo profile. For an internet deployment, terminate HTTPS at a trusted proxy, set `TEAMFLOW_ENV=production`, supply a strong secret and explicit host/origin values, enable secure cookies and HTTPS redirect, and run `python manage.py check --deploy` in that environment.
+The Compose configuration fixes `TEAMFLOW_ENV=development`, `DJANGO_DEBUG=False`, local hosts/origins, `TEAMFLOW_SECURE_COOKIES=False`, and `TEAMFLOW_SEED_DEMO=True`. Changing these entries in `.env` alone has no effect. Demo seeding runs once per data volume, guarded by `/app/data/.demo-seeded`.
+
+This is a local HTTP demo configuration. An internet deployment requires changes to the Compose environment (or a separate deployment configuration), a trusted HTTPS proxy, `TEAMFLOW_ENV=production`, a strong secret, explicit hosts and HTTPS origins, secure cookies, HTTPS redirect, and a positive HSTS lifetime. Disable demo seeding for that deployment and run `python manage.py check --deploy` with its actual environment.
 
 ## Main interfaces
 
