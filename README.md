@@ -49,7 +49,7 @@ The main directories are:
 Thu-13-16-Group09/
 |-- backend/
 |   |-- manage.py                # Django command entry point
-|   |-- backend/                 # Django settings, root routes, and legacy test files
+|   |-- backend/                 # Django settings, root routes, and WSGI/ASGI
 |   |-- core/                    # Models, services, public/manager APIs, XML/SOAP
 |   `-- administration_panel/    # Custom administrator APIs
 |-- frontend/
@@ -152,7 +152,26 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. Vite proxies `/api` and `/services` to Django at `http://127.0.0.1:8000` by default. Keep port 5173 available: if Vite selects another port, update `FRONTEND_ORIGINS` in the Django terminal to match and restart Django.
 
-Use the two-terminal instructions above on this branch. `scripts/run_dev.py` still starts Django from `backend/backend`, which no longer contains `manage.py`, so the combined launcher currently fails to start the backend.
+### Optional combined development launcher
+
+After installing backend and frontend dependencies, applying migrations,
+and preparing demo data as described above, activate the virtual
+environment and run this command from the repository root:
+
+```bash
+python scripts/run_dev.py
+```
+
+The launcher uses Django at http://127.0.0.1:8000 and Vite at
+http://127.0.0.1:5173. It checks port availability and waits for the
+backend health endpoint and frontend HTTP response before reporting
+readiness.
+
+Press Ctrl+C to stop both services. Backend automatic reloading is
+disabled, so restart the launcher after changing Python code.
+Vite frontend hot updates remain available.
+
+The separate two-terminal startup instructions above are also supported.
 
 ## Environment variables
 
@@ -225,7 +244,15 @@ Then run the isolated browser suite from the repository root with the virtual en
 python scripts/run_e2e.py
 ```
 
-The runner creates and seeds a temporary database, starts its own Django/Vite services, and stops them after Chromium/Firefox checks. It keeps browser-test mutations separate from the application database. The 110-test / 95% coverage result recorded in `docs/TESTING.md` is a historical baseline. Current default Django discovery finds 50 tests: additional test files remain under `backend/backend/core/test/` and `backend/backend/administration_panel/` and are not included by the default command. Do not treat that command as verification of the historical full suite; the 85% coverage gate may fail until test discovery is repaired.
+The runner creates and seeds a temporary database, starts its own
+Django/Vite services, and stops them after the browser checks.
+Browser-test mutations are isolated from the application database.
+
+After repairing test discovery, the standard backend command discovered
+and passed all 148 tests. Combined line/branch coverage was 100% for
+core and administration_panel, excluding tests and migrations.
+The 85% coverage gate passed. The 110-test / 95% result in
+docs/TESTING.md is a historical baseline.
 
 The detailed test matrix and historical release checks are in [docs/TESTING.md](docs/TESTING.md). Its `backend/backend` command paths are outdated; use the `backend` directory shown here.
 
