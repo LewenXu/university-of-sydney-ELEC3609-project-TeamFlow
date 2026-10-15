@@ -473,3 +473,28 @@ creation share the same username normalization and validation rules.
 Post-validation collision tests simulate competing writes deterministically.
 They are not multi-process concurrency tests. Dedicated normalization
 scenarios are covered by backend tests.
+
+## Request body structure verification — 2026-10-15
+
+Logout, token refresh, manager assignment, lineup allocation and
+administrator assignment endpoints validate the top-level request body.
+
+- Non-object JSON bodies return HTTP 400 without unhandled exceptions.
+- Rejected requests preserve appointments, lineups, token records
+  and audit records.
+- Malformed logout requests do not revoke an existing session.
+- Malformed refresh requests do not rotate existing refresh tokens.
+- Empty logout requests remain supported.
+- Missing refresh credentials retain the existing HTTP 401 response.
+- Normal manager and administrator operations remain functional.
+- Authentication, role restrictions and cookie CSRF checks remain enforced.
+- Targeted request-body tests: 14/14 passed.
+- Full backend suite: 233/233 passed.
+- The 85% application coverage gate passed, excluding tests and migrations.
+- Django system checks passed; no migration changes detected.
+- Existing browser regression: Chromium 12/12, Firefox 12/12 and
+  Google Chrome 12/12 passed.
+- Spawned browser-test services stopped successfully.
+
+Dedicated malformed-body scenarios are covered by backend tests.
+This change validates top-level structure; ID parsing is addressed separately.

@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
+from collections.abc import Mapping
 
 from .auth_utils import LOGIN_IDENTIFIER_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH
 from .models import (
@@ -17,6 +18,24 @@ from .models import (
     Team,
 )
 
+class ObjectRequestSerializer(serializers.Serializer):
+    """Validate an object body without discarding its existing fields."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            raise serializers.ValidationError({
+                "non_field_errors": [
+                    "Request body must be a JSON object.",
+                ],
+            })
+
+        return data
+
+
+def validate_object_payload(data):
+    serializer = ObjectRequestSerializer(data=data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
 
 class StrictLoginStringField(serializers.CharField):
     """Reject non-string credentials instead of coercing JSON numbers."""
