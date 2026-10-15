@@ -39,11 +39,15 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    try {
-      await api.post('/auth/logout/')
-    } finally {
-      setUser(null)
+    const response = await api.post('/auth/logout/', null, {
+      timeout: 10000,
+    })
+
+    if (response.status !== 205) {
+      throw new Error('The server did not confirm sign-out.')
     }
+
+    setUser(null)
   }, [])
 
   const value = useMemo(
