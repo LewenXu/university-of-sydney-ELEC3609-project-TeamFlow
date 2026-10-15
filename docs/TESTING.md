@@ -1,33 +1,100 @@
-# Testing and verification
+# Testing and Verification
 
-Backend verification was completed on 2026-10-14 after repairing
-Django test discovery:
+## Latest Recorded Verification
 
-- The default Django test command discovered all 148 backend tests.
-- All 148 tests passed.
-- Combined line/branch coverage was 100% for core and
-  administration_panel, excluding test files and migration source.
-- The measured source contained 1519 statements and 330 branches.
+Dependency-upgrade verification was completed on 2026-10-15.
+
+### Backend
+
+The following versions were installed:
+
+| Package | Version |
+| --- | --- |
+| Django | 5.2.18 |
+| Django REST Framework | 3.17.2 |
+| PyJWT | 2.15.1 |
+| sqlparse | 0.6.0 |
+
+Other fixed dependencies are listed in
+[requirements.txt](../requirements.txt).
+
+Recorded results:
+
+- `pip check`: no broken requirements.
+- `pip-audit -r requirements.txt`: no known vulnerabilities found.
+- Django system checks: passed.
+- Migration drift check: no changes detected.
+- Default Django test discovery: 148 tests.
+- Backend tests: 148/148 passed.
+- Combined line/branch coverage: 100% across 1519 statements and
+  330 branches in `core` and `administration_panel`.
+- Test files and migration source were excluded from that coverage
+  denominator.
+- The 85% coverage gate passed.
+
+### Frontend and Browsers
+
+The frontend dependency upgrade was verified on 2026-10-15:
+
+- `npm ci`: passed.
+- `npm audit`: zero known vulnerabilities.
+- `npm audit --omit=dev`: zero known vulnerabilities.
+- ESLint: passed.
+- Production build: passed.
+
+After the backend dependency upgrade, browser regression was rerun:
+
+| Browser | Result |
+| --- | --- |
+| Chromium | 8/8 passed |
+| Firefox | 8/8 passed |
+| Installed Google Chrome | 8/8 passed |
+
+Both browser runs completed successfully and stopped their spawned
+test services.
+
+The installed Chrome version was not captured in the supplied
+2026-10-15 verification output. The historical Chrome version below
+must not be treated as the version used in this run.
+
+Vulnerability results reflect advisory data available at scan time.
+Passing tests and coverage support the executed scenarios and stated
+source scope. They do not prove correctness for every possible system
+state, measure SRS compliance, or guarantee a grade.
+
+## Historical Verification
+
+On 2026-10-14, after repairing test discovery and before the later
+development-launcher and dependency changes:
+
+- All 148 backend tests passed.
+- Combined application line/branch coverage was 100%.
 - The 85% coverage gate passed.
 - Django system checks passed.
 - No migration changes were detected.
 
-These results were recorded after the test-directory repair, before
-the subsequent development-launcher changes. They describe the
-executed scenarios and do not guarantee a grade.
+Historical browser verification on 2026-10-08 recorded:
 
-Historical browser verification recorded on 2026-10-08:
-Google Chrome 8/8, Chromium 8/8, and Firefox 8/8 passed.
-These browser results have not yet been rerun for the current revision.
+- Google Chrome: 8/8 passed.
+- Chromium: 8/8 passed.
+- Firefox: 8/8 passed.
+- Chrome version: 154.0.8037.98.
 
-Historical production-configuration and database-migration verification
-should be read with their original dates and scope. They are not new
-verification results for this revision.
+Historical frontend lint/build, production-configuration, and manual
+database-migration results must be read with their original dates
+and scope.
 
-Core tests are located in backend/core/test/.
-Administrator tests are located in backend/administration_panel/.
+Production checks, Docker execution, and the historical manual
+application-database upgrade were not rerun as part of the
+2026-10-15 verification described above.
 
-## Backend
+The 2026-10-15 backend suite did rerun automated migration tests using
+disposable test databases.
+
+## Backend Test Commands
+
+Start from the repository root with the project virtual environment
+activated:
 
 ```bash
 cd backend
@@ -36,39 +103,20 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 ```
 
-From the repository root with the virtual environment activated,
-use `python backend/manage.py test core.test`.
-The repository root itself has no manage.py.
+Core tests are located in `backend/core/test/`.
+Administrator tests are located in `backend/administration_panel/`.
 
-The automated suite covers:
+To run only core tests from the repository root:
 
-- public home and AJAX team search;
-- supporter registration and HttpOnly cookies;
-- original manager ID authentication;
-- rejection of administrator accounts at public login;
-- five-slot domain validation;
-- active player → waitlist without deleting the player;
-- favourites;
-- XML and SOAP well-formedness;
-- one-manager-per-team database constraint;
-- independent administrator login;
-- admin dashboard/pagination;
-- audit evidence after privileged mutation;
-- published announcement visibility.
-- Open-Meteo success, fresh-cache reuse, malformed data rejection, stale-cache fallback and safe no-cache failure;
-- real cookie JWT/CSRF enforcement, token rotation and refresh-token blacklist;
-- concurrent-safe login lockout and shared throttle configuration;
-- custom administrator create, update, delete, filtering, self-protection and audit paths;
-- archived-team, released-player and unassigned-manager edge cases.
-- all 28 Assignment 1 FRs with success, rejection and unchanged-state assertions;
-- fixed reference rows, actual foreign keys, integer domains, SQL ranges and appointment pairs;
-- logout revocation of access/rotated refresh tokens, independent sessions and deactivation;
-- complete rosters including released players, unassigned-only claims and idempotent favourites;
-- atomic manager replacement and rollback after failed player/slot cleanup;
-- real historical-schema upgrades in disposable subprocess databases, invalid-data refusal, reverse/reapply and flush reference-data restoration;
-- actual simultaneous SQLite writes for competing appointments, slot conflicts and refresh/logout races.
+```bash
+python backend/manage.py test core.test
+```
 
-Optional coverage:
+The repository root itself has no `manage.py`.
+
+### Coverage
+
+From the `backend` directory:
 
 ```bash
 python -m coverage erase
@@ -76,57 +124,213 @@ python -m coverage run --branch --source=core,administration_panel manage.py tes
 python -m coverage report -m --omit="*/migrations/*,*/test/*,*/test*.py" --fail-under=85
 ```
 
-Migration behaviour is tested independently even though migration source is excluded from the coverage denominator. Concurrency tests use temporary file databases. These tests do not load fixtures into the application database.
+Migration behaviour is tested independently even though migration
+source is excluded from the coverage denominator.
 
-## Frontend
+Concurrency tests use temporary file databases. The backend suite does
+not load its fixtures into the application database.
+
+### Backend Test Matrix
+
+The suite covers:
+
+- Public homepage data and AJAX team search.
+- Supporter registration and HttpOnly authentication cookies.
+- Original manager ID authentication.
+- Rejection of administrator accounts at public login.
+- Five-slot domain validation.
+- Returning a starting player to the waiting list without deleting
+  the player.
+- Favourite addition and removal.
+- XML and SOAP well-formedness.
+- One-manager-per-team database constraints.
+- Independent administrator login.
+- Administrator dashboard and pagination.
+- Audit evidence after privileged mutations.
+- Published announcement visibility.
+- Open-Meteo success, fresh-cache reuse, malformed-data rejection,
+  stale-cache fallback, and safe failure without cached data.
+- Cookie JWT and CSRF enforcement.
+- Token rotation and refresh-token blacklisting.
+- Login lockout and shared throttle configuration.
+- Administrator create, update, delete, filtering, self-protection,
+  and audit paths.
+- Archived-team, released-player, and unassigned-manager edge cases.
+- All 28 Assignment 1 FRs through success, rejection, and
+  unchanged-state assertions.
+- Fixed reference rows, foreign keys, integer domains, SQL ranges,
+  and appointment-pair constraints.
+- Logout revocation of access and rotated refresh tokens,
+  independent sessions, and account deactivation.
+- Complete rosters including released players, unassigned-only
+  team claims, and idempotent favourites.
+- Atomic manager replacement and rollback following failed
+  player/slot cleanup.
+- Historical-schema upgrades in disposable subprocess databases,
+  invalid-data refusal, reverse/reapply behaviour, and reference-data
+  restoration after flush.
+- Simultaneous SQLite writes for competing appointments,
+  slot conflicts, and refresh/logout races.
+
+## Frontend Checks
+
+From the repository root:
 
 ```bash
 cd frontend
 npm ci
+npm audit
+npm audit --omit=dev
 npm run lint
 npm run build
 ```
 
-The Vite build is the required compilation gate. ESLint checks React hooks and unused values.
+The Vite build checks production compilation. ESLint checks configured
+JavaScript and React rules, including hooks and unused values.
 
-## Browser flows
+Dependency scans do not replace application security tests.
 
-Install the browser binaries once:
+## Browser Acceptance Tests
+
+### Browser Installation
+
+After installing frontend dependencies, run from the repository root:
 
 ```bash
 cd frontend
 npx playwright install chromium firefox
 ```
 
-Then, from the repository root with the virtual environment activated:
+Install desktop Google Chrome separately to use the Chrome-channel
+configuration.
+
+### Chromium and Firefox
+
+From the repository root with the virtual environment activated:
 
 ```bash
 python scripts/run_e2e.py
 ```
 
-Assignment 2 page 6 names Google Chrome as the primary assessment browser. With desktop Google Chrome installed, run the additional explicit Chrome channel from the repository root:
+The default configuration runs eight flows in each browser:
+16 tests in total.
+
+### Google Chrome
+
+Assignment 2 identifies desktop Google Chrome as the primary assessment
+browser. With Chrome installed, run from the repository root:
 
 ```bash
 python scripts/run_e2e.py --config=playwright.chrome.config.js
 ```
 
-The default configuration runs Chromium/Firefox (16 tests). The separate Chrome configuration runs the same eight flows using the installed Google Chrome executable and writes its own `frontend/playwright-chrome-report/` and `frontend/test-results-chrome/`, preserving the earlier results.
+This configuration runs the same eight flows using the installed
+Google Chrome executable.
 
-The runner creates a fresh temporary database/cache, migrates and seeds that database, starts Django/Vite on free local ports, runs the tests serially, and stops its servers. Browser tests mutate fixtures: use this isolated runner rather than a demonstration database containing work you want to retain.
+Chrome results are written to:
 
-Only the explicitly started test server imports backend.e2e_settings with test-specific authentication throttle rates. Normal application settings retain login 10/minute and registration 5/hour; backend tests check their security behaviour. TEAMFLOW_API_URL configures the test proxy and defaults to port 8000 during ordinary development.
+- `frontend/playwright-chrome-report/`
+- `frontend/test-results-chrome/`
 
-The suite has eight flows in each browser (16 total): public discovery/weather; visible API failure and retry; legacy manager access/roster; independent admin login; keyboard modal interaction and announcements; supporter registration/profile/archived favourites/logout; manager claims/complete roster/empty slots/appointment expiry; account detail/edit/activation plus team create/edit/assign/replace/withdraw. Screenshots, failure traces and the HTML report are written under ignored frontend test-result directories.
+The separate directories preserve the default browser-run results.
 
-## Manual release checklist
+### Isolation and Cleanup
 
-1. Register a new supporter and refresh the browser; the session must survive.
-2. Search `Eels`, follow the club and verify it appears on `/dashboard`.
-3. Log in as manager `12345`; return an occupied slot to the waitlist, then assign an ACTIVE waitlisted player to the empty slot. Occupied-slot replacement must be rejected.
-4. Return that player to the waitlist; confirm the player still exists.
-5. Log in at `/control/login`; change a team status and inspect `/control/audit`.
-6. Publish an announcement and verify it appears on the public homepage.
-7. Open the XML and SOAP endpoints and validate their content type.
-8. Run `python manage.py check --deploy` with production environment variables.
+The browser runner:
 
-Use [SRS_IMPLEMENTATION.md](SRS_IMPLEMENTATION.md) to demonstrate all 28 requirements, including rejected operations. Submission video, report, interview and genuine repository collaboration evidence must still satisfy the course instructions.
+1. Creates a temporary database and cache.
+2. Applies migrations.
+3. Seeds disposable demo data.
+4. Starts Django and Vite on local test ports.
+5. Runs Playwright serially.
+6. Stops its spawned services.
+7. Cleans up temporary resources.
+
+Browser tests mutate fixtures. Use the isolated runner rather than
+pointing them at an application database containing data you want
+to retain.
+
+Only the explicitly started test server imports `backend.e2e_settings`
+with test-specific authentication throttle rates.
+
+Normal application settings retain login throttling at 10/minute and
+registration throttling at 5/hour. Backend security tests check those
+normal settings and their behaviour.
+
+`TEAMFLOW_API_URL` configures the frontend proxy. Its ordinary
+development default is `http://127.0.0.1:8000`.
+
+### Browser Flow Matrix
+
+Each browser runs these eight flows:
+
+1. Public team discovery and weather availability.
+2. Legacy manager authentication and roster access.
+3. Independent administrator login and control-centre access.
+4. Visible API failure and retry.
+5. Keyboard-accessible announcement modal and administrator CRUD.
+6. Supporter registration, profile editing, archived favourites,
+   and logout.
+7. Manager claims, complete rosters, empty-slot selection,
+   and appointment expiry.
+8. Account viewing/editing/activation and team
+   creation/editing/assignment/replacement/withdrawal.
+
+Failure screenshots, traces, and HTML reports are generated under
+ignored frontend result directories.
+
+## Backend Dependency Audit
+
+Use a separate tool environment so scanner dependencies are not added
+to the application dependency list.
+
+The following commands are for Windows Git Bash, from the repository
+root:
+
+```bash
+python -m venv /tmp/teamflow-pip-audit
+/tmp/teamflow-pip-audit/Scripts/python.exe -m pip install pip-audit
+/tmp/teamflow-pip-audit/Scripts/python.exe -m pip_audit -r requirements.txt
+```
+
+For macOS/Linux:
+
+```bash
+python -m venv /tmp/teamflow-pip-audit
+/tmp/teamflow-pip-audit/bin/python -m pip install pip-audit
+/tmp/teamflow-pip-audit/bin/python -m pip_audit -r requirements.txt
+```
+
+The audit resolves dependencies from `requirements.txt` and checks
+available advisory records. It does not constitute a source-code
+security audit or prove the absence of unknown vulnerabilities.
+
+## Manual Release Checklist
+
+The following checklist describes checks to perform. Its presence does
+not mean every item was rerun in the latest recorded verification.
+
+1. Register a new supporter and refresh the browser; the session
+   should survive.
+2. Search for `Eels`, add the team to favourites, and confirm it
+   appears on `/dashboard`.
+3. Log in as manager `12345`; return an occupied slot to the waiting
+   list and assign an ACTIVE waiting player to the empty slot.
+4. Confirm occupied-slot replacement is rejected without changing
+   the existing lineup.
+5. Remove a slot assignment and confirm the player still exists.
+6. Log in at `/control/login`, change a team status, and inspect
+   `/control/audit`.
+7. Publish an announcement and confirm public homepage visibility.
+8. Open XML and SOAP endpoints and check their content types.
+9. Verify the combined development launcher starts both services,
+   detects occupied ports, and cleans up after Ctrl+C.
+10. Run `python manage.py check --deploy` with explicit production
+    environment settings if validating that configuration.
+
+Use [SRS_IMPLEMENTATION.md](SRS_IMPLEMENTATION.md) to map the
+28 requirements, including rejection behaviour.
+
+The submitted video, report, technical interview, and genuine
+repository collaboration evidence must also satisfy the course
+instructions.
