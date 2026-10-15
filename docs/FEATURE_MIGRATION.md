@@ -19,6 +19,10 @@ The current version uses the team's submitted Assignment 1 SRS as the source of 
 
 The "direct team switching" and "overwriting an occupied starting position" behaviours from the original Java code are no longer migration targets. Assignment 1 explicitly requires rejecting existing manager appointments and starting-position conflicts, respectively. The corresponding tests have been updated to verify that the data remains unchanged after such requests are rejected.
 
-Standard user registration, user profiles, administrator account management, and team detail and editing features are implemented according to the SRS. Announcements, auditing, administrator player management, weather integration, XML/SOAP, CSV, Docker, and CI are additional features. They do not replace any core SRS requirements.
+Standard user registration, user profiles, administrator account
+management, and team detail and editing features are implemented
+according to the SRS. Announcements, auditing, administrator player
+management, weather integration, XML/SOAP, CSV, and Docker are additional
+features. They do not replace any core SRS requirements.
 
 See the [28 SRS Requirements Implementation and Acceptance Mapping](SRS_IMPLEMENTATION.md), [Architecture](ARCHITECTURE.md), [API Documentation](API.md), and [Testing Guide](TESTING.md).
