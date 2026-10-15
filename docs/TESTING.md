@@ -369,3 +369,26 @@ administrator accounts.
 
 The targeted logout tests are included in the full regression totals.
 Backend unit tests were not rerun as part of this frontend change.
+
+## Weather response validation verification — 2026-10-15
+
+Weather provider responses are validated before being cached.
+
+- Invalid response structures, numeric values, timestamps and display
+  units are rejected through ExternalWeatherError.
+- Malformed JSON and invalid UTF-8 are handled safely.
+- Invalid provider responses do not overwrite an existing valid snapshot.
+- Expired snapshots remain available as explicitly stale fallback data.
+- Without a cached snapshot, invalid responses return a controlled
+  unavailable result.
+- Targeted backend tests: 35/35 passed.
+- Full backend suite: 176/176 passed.
+- Combined application line/branch coverage: 100%, covering 1580
+  statements and 358 branches, excluding tests and migrations.
+- Django system and migration drift checks passed.
+- Browser regression: Chromium 12/12, Firefox 12/12 and Google
+  Chrome 12/12 passed.
+- Spawned browser-test services stopped successfully.
+
+Concurrent weather cache refresh coordination remains a separate
+pending change.
