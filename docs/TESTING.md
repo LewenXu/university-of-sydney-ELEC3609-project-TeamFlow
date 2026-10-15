@@ -334,3 +334,19 @@ Use [SRS_IMPLEMENTATION.md](SRS_IMPLEMENTATION.md) to map the
 The submitted video, report, technical interview, and genuine
 repository collaboration evidence must also satisfy the course
 instructions.
+
+## Login Input Validation Verification — 2026-10-15
+
+Both login endpoints now validate credential types and lengths before
+authentication. Username lookup follows Django's normalization rules.
+
+- Added 12 login boundary regression tests; all passed.
+- Full backend suite: 160/160 passed.
+- Scoped line/branch coverage: 100%, covering 1546 statements and
+  340 branches in core and administration_panel, excluding tests
+  and migration source.
+- Chromium 8/8, Firefox 8/8, Google Chrome 8/8 passed.
+- Browser-test services stopped successfully after both runs.
+
+This verification covers login input validation. Logout failure feedback
+and weather API resilience are separate pending changes.
