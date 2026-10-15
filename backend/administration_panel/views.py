@@ -36,6 +36,7 @@ from core.serializers import (
     TeamSerializer,
     TeamWriteSerializer,
     UserSerializer,
+    validate_object_payload,
 )
 from core.services import LeagueService
 
@@ -430,6 +431,7 @@ class AdminManagerAssignmentView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def post(self, request, manager_id):
+        validate_object_payload(request.data)
         manager = ManagerProfile.objects.filter(pk=manager_id).first()
         if not manager:
             return Response(

@@ -47,6 +47,7 @@ from .serializers import (
     TeamDetailSerializer,
     TeamSerializer,
     UserSerializer,
+    validate_object_payload,
 )
 from .services import LeagueService
 
@@ -201,6 +202,7 @@ class LogoutView(APIView):
     authentication_classes = []
 
     def post(self, request):
+        validate_object_payload(request.data)
         header_auth = JWTAuthentication()
         header = header_auth.get_header(request)
         if header is None and (
@@ -261,6 +263,7 @@ class TokenRefreshCookieView(APIView):
     authentication_classes = []
 
     def post(self, request):
+        validate_object_payload(request.data)
         if request.COOKIES.get(REFRESH_COOKIE):
             enforce_csrf(request)
         raw_refresh = (
@@ -505,6 +508,7 @@ class ManagerTeamAssignmentView(APIView):
     permission_classes = [IsManager]
 
     def post(self, request):
+        validate_object_payload(request.data)
         manager = ManagerProfile.objects.get(user=request.user)
         action = request.data.get("action")
         try:
@@ -637,6 +641,7 @@ class ManagerLineupView(APIView):
     permission_classes = [IsManager]
 
     def post(self, request):
+        validate_object_payload(request.data)
         manager = ManagerProfile.objects.get(user=request.user)
         try:
             values = [
