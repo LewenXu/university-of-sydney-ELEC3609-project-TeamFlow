@@ -254,7 +254,9 @@ core and administration_panel, excluding tests and migrations.
 The 85% coverage gate passed. The 110-test / 95% result in
 docs/TESTING.md is a historical baseline.
 
-The detailed test matrix and historical release checks are in [docs/TESTING.md](docs/TESTING.md). Its `backend/backend` command paths are outdated; use the `backend` directory shown here.
+The test matrix, verification commands, and dated results are documented
+in [docs/TESTING.md](docs/TESTING.md). Current and historical verification
+results are identified separately.
 
 ## Docker
 

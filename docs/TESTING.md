@@ -1,21 +1,44 @@
 # Testing and verification
 
-Verified on 2026-10-08: **110 backend tests pass**, with **95% combined line/branch coverage** for the application source set below. The enforced release gate is 85%. Coverage is not a percentage of SRS compliance or a guaranteed mark.
+Backend verification was completed on 2026-10-14 after repairing
+Django test discovery:
 
-Final browser results: **24/24 passed** (installed Google Chrome 8/8, Chromium 8/8, Firefox 8/8), without retries. Google Chrome version tested: 154.0.8037.98. Frontend lint/build, Django system checks, migration drift checks and `check --deploy` with explicit production security settings passed. Both isolated browser runs exited successfully and stopped their spawned services. Local database migration verification is recorded in [SRS_VERIFICATION.json](SRS_VERIFICATION.json).
+- The default Django test command discovered all 148 backend tests.
+- All 148 tests passed.
+- Combined line/branch coverage was 100% for core and
+  administration_panel, excluding test files and migration source.
+- The measured source contained 1519 statements and 330 branches.
+- The 85% coverage gate passed.
+- Django system checks passed.
+- No migration changes were detected.
 
-Core application test modules are grouped in `backend/backend/core/test/`. Run only that package with `python manage.py test core.test`, or use the command below to discover all backend tests, including administrator tests.
+These results were recorded after the test-directory repair, before
+the subsequent development-launcher changes. They describe the
+executed scenarios and do not guarantee a grade.
+
+Historical browser verification recorded on 2026-10-08:
+Google Chrome 8/8, Chromium 8/8, and Firefox 8/8 passed.
+These browser results have not yet been rerun for the current revision.
+
+Historical production-configuration and database-migration verification
+should be read with their original dates and scope. They are not new
+verification results for this revision.
+
+Core tests are located in backend/core/test/.
+Administrator tests are located in backend/administration_panel/.
 
 ## Backend
 
 ```bash
-cd backend/backend
+cd backend
 python manage.py test --verbosity 2
 python manage.py check
 python manage.py makemigrations --check --dry-run
 ```
 
-From the repository root, use `python backend/backend/manage.py test core.test`. The root directory itself has no manage.py.
+From the repository root with the virtual environment activated,
+use `python backend/manage.py test core.test`.
+The repository root itself has no manage.py.
 
 The automated suite covers:
 
