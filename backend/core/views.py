@@ -48,6 +48,7 @@ from .serializers import (
     TeamSerializer,
     UserSerializer,
     validate_object_payload,
+    parse_positive_integer,
 )
 from .services import LeagueService
 
@@ -525,18 +526,10 @@ class ManagerTeamAssignmentView(APIView):
                     "message": "You have withdrawn from the team.",
                 })
             if action == "assign":
-                team_id = request.data.get("team_id")
-                if isinstance(team_id, bool) or not (
-                    isinstance(team_id, int)
-                    or (
-                        isinstance(team_id, str)
-                        and team_id.isdigit()
-                    )
-                ):
-                    return Response(
-                        {"detail": "Team ID must be a valid integer."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                team_id = parse_positive_integer(
+                    request.data.get("team_id"),
+                    field_name="team_id",
+                )
                 team = Team.objects.filter(pk=team_id).first()
                 if not team:
                     return Response(
@@ -643,32 +636,21 @@ class ManagerLineupView(APIView):
     def post(self, request):
         validate_object_payload(request.data)
         manager = ManagerProfile.objects.get(user=request.user)
+
         try:
-            values = [
-                request.data.get("player_id", 0),
-                request.data.get("slot_number", 0),
-            ]
-            if any(
-                isinstance(value, bool)
-                or not (
-                    isinstance(value, int)
-                    or (
-                        isinstance(value, str)
-                        and value.isdigit()
-                    )
-                )
-                for value in values
-            ):
-                raise ValueError("Integer IDs are required.")
+            player_id = parse_positive_integer(
+                request.data.get("player_id"),
+                field_name="player_id",
+            )
+            slot_number = parse_positive_integer(
+                request.data.get("slot_number"),
+                field_name="slot_number",
+                maximum=5,
+            )
             slot = LeagueService.assign_active_slot(
                 manager,
-                int(values[0]),
-                int(values[1]),
-            )
-        except (ValueError, TypeError):
-            return Response(
-                {"detail": "Player and slot must be valid integers."},
-                status=status.HTTP_400_BAD_REQUEST,
+                player_id,
+                slot_number,
             )
         except DjangoValidationError as exc:
             return _validation_response(exc)
@@ -682,6 +664,7 @@ class ManagerLineupView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
+
         audit(
             request,
             "LINEUP_ASSIGN",
@@ -689,11 +672,11 @@ class ManagerLineupView(APIView):
             slot.player_id,
             slot=slot.slot_number,
         )
+
         return Response({
             "message": "Active lineup updated.",
             "slot_number": slot.slot_number,
         })
-
 
 class ManagerReturnWaitlistView(APIView):
     permission_classes = [IsManager]

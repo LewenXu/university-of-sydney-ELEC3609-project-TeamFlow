@@ -498,3 +498,31 @@ administrator assignment endpoints validate the top-level request body.
 
 Dedicated malformed-body scenarios are covered by backend tests.
 This change validates top-level structure; ID parsing is addressed separately.
+
+## Business ID validation
+
+Added shared positive-integer validation for manager team assignment,
+administrator manager assignment, manager lineup selection, and the
+administrator player-directory team filter.
+
+The validator rejects booleans, floats, null values, containers,
+non-ASCII digits, non-positive values, excessively long numeric strings,
+and values outside the supported database ID range. Lineup slot numbers
+are restricted to 1–5.
+
+Empty team filters remain optional. Invalid non-empty team filters now
+return HTTP 400. Valid IDs for missing resources preserve each endpoint's
+existing response behaviour.
+
+Regression tests cover invalid inputs, valid integer and string IDs,
+appointment replacement, withdrawal without a team ID, lineup selection,
+cross-team player rejection, permissions, and unchanged database state
+after rejected requests.
+
+Verification:
+- All 249 backend tests passed.
+- The 85% coverage gate passed.
+- Django system checks passed.
+- No migration changes were detected.
+- Chromium and Firefox browser checks: 24 passed.
+- Google Chrome browser checks: 12 passed.
