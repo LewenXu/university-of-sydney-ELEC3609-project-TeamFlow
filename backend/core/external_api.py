@@ -1,11 +1,13 @@
 import json
 import math
+import ssl
 import uuid
 from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+import certifi
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -22,6 +24,7 @@ class MatchdayWeatherService:
     CACHE_KEY = "sydney-matchday-current"
     LOCATION = "Sydney, NSW"
     ENDPOINT = "https://api.open-meteo.com/v1/forecast"
+    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
     MAX_RESPONSE_BYTES = 64 * 1024
     REFRESH_LEASE_SECONDS = 30
@@ -230,7 +233,11 @@ class MatchdayWeatherService:
         )
 
         try:
-            with urlopen(request, timeout=timeout) as response:
+            with urlopen(
+                request,
+                timeout=timeout,
+                context=cls.SSL_CONTEXT,
+            ) as response:
                 if getattr(response, "status", 200) != 200:
                     raise ExternalWeatherError(
                         "Unexpected provider response."

@@ -160,6 +160,19 @@ def main():
     stop_requested = False
     previous_handlers = {}
 
+    migrations = subprocess.run(
+        [sys.executable, "manage.py", "migrate", "--noinput"],
+        cwd=BACKEND_DIR,
+        check=False,
+    )
+
+    if migrations.returncode != 0:
+        print(
+            "Database migrations failed; development services were not started.",
+            file=sys.stderr,
+        )
+        return migrations.returncode
+
     def request_stop(_signum, _frame):
         nonlocal stop_requested
         stop_requested = True
