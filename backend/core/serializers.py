@@ -3,7 +3,42 @@ from django.db import transaction
 from django.utils.text import slugify
 from rest_framework import serializers
 
-from .models import ActiveSlot, Announcement, AuditLog, CustomUser, Favourite, ManagerProfile, Player, Team
+from .auth_utils import LOGIN_IDENTIFIER_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH
+from .models import (
+    ActiveSlot,
+    Announcement,
+    AuditLog,
+    CustomUser,
+    Favourite,
+    ManagerProfile,
+    Player,
+    Team,
+)
+
+
+class StrictLoginStringField(serializers.CharField):
+    """Reject non-string credentials instead of coercing JSON numbers."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        if self.max_length is not None and len(data) > self.max_length:
+            self.fail("max_length", max_length=self.max_length)
+        return super().to_internal_value(data)
+
+
+class LoginSerializer(serializers.Serializer):
+    identifier = StrictLoginStringField(
+        max_length=LOGIN_IDENTIFIER_MAX_LENGTH,
+        allow_blank=False,
+        trim_whitespace=True,
+    )
+    password = StrictLoginStringField(
+        max_length=LOGIN_PASSWORD_MAX_LENGTH,
+        allow_blank=False,
+        trim_whitespace=False,
+        write_only=True,
+    )
 
 
 class EnumNameField(serializers.Field):
@@ -23,7 +58,9 @@ class EnumNameField(serializers.Field):
             raise serializers.ValidationError("Select a valid option.")
         for choice in self.enum:
             symbol = choice.label if self.use_label else choice.name
-            if value == symbol or (isinstance(value, int) and value == choice.value):
+            if value == symbol or (
+                isinstance(value, int) and value == choice.value
+            ):
                 return choice.value
         raise serializers.ValidationError("Select a valid option.")
 
@@ -36,11 +73,29 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
         fields = [
-            "id", "username", "email", "first_name", "last_name", "display_name", "phone_number",
-            "avatar_color", "role", "is_staff", "is_active", "date_joined", "last_login",
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "display_name",
+            "phone_number",
+            "avatar_color",
+            "role",
+            "is_staff",
+            "is_active",
+            "date_joined",
+            "last_login",
             "legacy_manager_id",
         ]
-        read_only_fields = ["id", "role", "is_staff", "is_active", "date_joined", "last_login"]
+        read_only_fields = [
+            "id",
+            "role",
+            "is_staff",
+            "is_active",
+            "date_joined",
+            "last_login",
+        ]
 
     def get_legacy_manager_id(self, obj):
         profile = getattr(obj, "manager_profile", None)
@@ -52,7 +107,9 @@ class UserSerializer(serializers.ModelSerializer):
         if self.instance:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise serializers.ValidationError("A user with this email already exists.")
+            raise serializers.ValidationError(
+                "A user with this email already exists."
+            )
         return value
 
     def validate_username(self, value):
@@ -61,58 +118,115 @@ class UserSerializer(serializers.ModelSerializer):
         if self.instance:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise serializers.ValidationError("A user with this username already exists.")
+            raise serializers.ValidationError(
+                "A user with this username already exists."
+            )
         return value
 
 
 class RegisterSerializer(serializers.ModelSerializer):
     first_name = serializers.CharField(max_length=150, allow_blank=False)
     last_name = serializers.CharField(max_length=150, allow_blank=False)
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+    password_confirm = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
 
     class Meta:
         model = CustomUser
-        fields = ["username", "email", "first_name", "last_name", "password", "password_confirm"]
+        fields = [
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "password",
+            "password_confirm",
+        ]
 
     def validate_email(self, value):
         value = value.strip().lower()
         if CustomUser.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("A user with this email already exists.")
+            raise serializers.ValidationError(
+                "A user with this email already exists."
+            )
         return value
 
     def validate_username(self, value):
         value = value.strip()
         if CustomUser.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError("A user with this username already exists.")
+            raise serializers.ValidationError(
+                "A user with this username already exists."
+            )
         return value
 
     def validate(self, attrs):
         if attrs["password"] != attrs.pop("password_confirm"):
-            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
-        candidate = CustomUser(**{name: attrs.get(name, "") for name in ("username", "email", "first_name", "last_name")})
+            raise serializers.ValidationError({
+                "password_confirm": "Passwords do not match.",
+            })
+        candidate = CustomUser(**{
+            name: attrs.get(name, "")
+            for name in ("username", "email", "first_name", "last_name")
+        })
         validate_password(attrs["password"], user=candidate)
         return attrs
 
     def create(self, validated_data):
-        return CustomUser.objects.create_user(role=CustomUser.Role.USER, **validated_data)
+        return CustomUser.objects.create_user(
+            role=CustomUser.Role.USER,
+            **validated_data,
+        )
 
 
 class PlayerSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
     team_name = serializers.SerializerMethodField()
     active_slot = serializers.SerializerMethodField()
-    position = EnumNameField(Player.Position, use_label=True, source="position_id")
-    status = EnumNameField(Player.Status, source="status_id", read_only=True)
-    joined_at = serializers.DateTimeField(source="created_at", read_only=True)
+    position = EnumNameField(
+        Player.Position,
+        use_label=True,
+        source="position_id",
+    )
+    status = EnumNameField(
+        Player.Status,
+        source="status_id",
+        read_only=True,
+    )
+    joined_at = serializers.DateTimeField(
+        source="created_at",
+        read_only=True,
+    )
 
     class Meta:
         model = Player
         fields = [
-            "id", "first_name", "last_name", "full_name", "position", "jersey_number", "team",
-            "team_name", "status", "active_slot", "created_at", "joined_at", "updated_at",
+            "id",
+            "first_name",
+            "last_name",
+            "full_name",
+            "position",
+            "jersey_number",
+            "team",
+            "team_name",
+            "status",
+            "active_slot",
+            "created_at",
+            "joined_at",
+            "updated_at",
         ]
-        read_only_fields = ["id", "team", "team_name", "active_slot", "created_at", "joined_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "team",
+            "team_name",
+            "active_slot",
+            "created_at",
+            "joined_at",
+            "updated_at",
+        ]
 
     def get_full_name(self, obj):
         return str(obj)
@@ -144,9 +258,21 @@ class TeamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Team
         fields = [
-            "id", "local_name", "team_name", "display_name", "slug", "description", "accent_color",
-            "status", "founded_year", "manager", "player_count", "active_count", "is_favourite",
-            "created_at", "updated_at",
+            "id",
+            "local_name",
+            "team_name",
+            "display_name",
+            "slug",
+            "description",
+            "accent_color",
+            "status",
+            "founded_year",
+            "manager",
+            "player_count",
+            "active_count",
+            "is_favourite",
+            "created_at",
+            "updated_at",
         ]
 
     def get_display_name(self, obj):
@@ -168,7 +294,11 @@ class TeamSerializer(serializers.ModelSerializer):
 
     def get_active_count(self, obj):
         annotated = getattr(obj, "active_count", None)
-        return annotated if annotated is not None else obj.active_slots.count()
+        return (
+            annotated
+            if annotated is not None
+            else obj.active_slots.count()
+        )
 
     def get_is_favourite(self, obj):
         request = self.context.get("request")
@@ -177,7 +307,10 @@ class TeamSerializer(serializers.ModelSerializer):
         prefetched = getattr(obj, "viewer_favourites", None)
         if prefetched is not None:
             return bool(prefetched)
-        return Favourite.objects.filter(user=request.user, team=obj).exists()
+        return Favourite.objects.filter(
+            user=request.user,
+            team=obj,
+        ).exists()
 
 
 class TeamDetailSerializer(TeamSerializer):
@@ -189,19 +322,44 @@ class TeamDetailSerializer(TeamSerializer):
 
 
 class TeamWriteSerializer(serializers.ModelSerializer):
-    slug = serializers.SlugField(required=False, allow_blank=True, max_length=180)
+    slug = serializers.SlugField(
+        required=False,
+        allow_blank=True,
+        max_length=180,
+    )
     status = EnumNameField(Team.Status, required=True)
-    accent_color = serializers.RegexField(r"^#[0-9A-Fa-f]{6}$", max_length=7, required=True)
+    accent_color = serializers.RegexField(
+        r"^#[0-9A-Fa-f]{6}$",
+        max_length=7,
+        required=True,
+    )
 
     class Meta:
         model = Team
         fields = [
-            "local_name", "team_name", "slug", "description", "accent_color", "status", "founded_year"
+            "local_name",
+            "team_name",
+            "slug",
+            "description",
+            "accent_color",
+            "status",
+            "founded_year",
         ]
 
     def validate(self, attrs):
-        if (not self.instance and not attrs.get("slug")) or ("slug" in attrs and not attrs["slug"]):
-            base = (slugify(f"{attrs.get('local_name', getattr(self.instance, 'local_name', ''))}-{attrs.get('team_name', getattr(self.instance, 'team_name', ''))}") or "team")[:170]
+        if (
+            (not self.instance and not attrs.get("slug"))
+            or ("slug" in attrs and not attrs["slug"])
+        ):
+            local_name = attrs.get(
+                "local_name",
+                getattr(self.instance, "local_name", ""),
+            )
+            team_name = attrs.get(
+                "team_name",
+                getattr(self.instance, "team_name", ""),
+            )
+            base = (slugify(f"{local_name}-{team_name}") or "team")[:170]
             candidate = base
             suffix = 2
             existing = Team.objects.all()
@@ -220,12 +378,28 @@ class TeamWriteSerializer(serializers.ModelSerializer):
 
 
 class AdminPlayerWriteSerializer(serializers.ModelSerializer):
-    position = EnumNameField(Player.Position, use_label=True, source="position_id")
-    status = EnumNameField(Player.Status, source="status_id", required=False, default=Player.Status.ACTIVE)
+    position = EnumNameField(
+        Player.Position,
+        use_label=True,
+        source="position_id",
+    )
+    status = EnumNameField(
+        Player.Status,
+        source="status_id",
+        required=False,
+        default=Player.Status.ACTIVE,
+    )
 
     class Meta:
         model = Player
-        fields = ["first_name", "last_name", "position", "jersey_number", "team", "status"]
+        fields = [
+            "first_name",
+            "last_name",
+            "position",
+            "jersey_number",
+            "team",
+            "status",
+        ]
 
     @transaction.atomic
     def update(self, instance, validated_data):
@@ -236,52 +410,101 @@ class AdminPlayerWriteSerializer(serializers.ModelSerializer):
 class AdminUserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
-        fields = ["first_name", "last_name", "phone_number", "avatar_color", "is_active"]
+        fields = [
+            "first_name",
+            "last_name",
+            "phone_number",
+            "avatar_color",
+            "is_active",
+        ]
 
 
 class AdminUserCreateSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
-    legacy_manager_id = serializers.IntegerField(write_only=True, required=False, min_value=1)
-    role = EnumNameField(CustomUser.Role, required=False, default=CustomUser.Role.USER)
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+    password_confirm = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
+    legacy_manager_id = serializers.IntegerField(
+        write_only=True,
+        required=False,
+        min_value=1,
+    )
+    role = EnumNameField(
+        CustomUser.Role,
+        required=False,
+        default=CustomUser.Role.USER,
+    )
 
     class Meta:
         model = CustomUser
         fields = [
-            "username", "email", "first_name", "last_name", "phone_number", "avatar_color",
-            "role", "is_active", "password", "password_confirm", "legacy_manager_id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "phone_number",
+            "avatar_color",
+            "role",
+            "is_active",
+            "password",
+            "password_confirm",
+            "legacy_manager_id",
         ]
 
     def validate_email(self, value):
         value = value.strip().lower()
         if CustomUser.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("A user with this email already exists.")
+            raise serializers.ValidationError(
+                "A user with this email already exists."
+            )
         return value
 
     def validate_username(self, value):
         value = value.strip()
         if CustomUser.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError("A user with this username already exists.")
+            raise serializers.ValidationError(
+                "A user with this username already exists."
+            )
         return value
 
     def validate_legacy_manager_id(self, value):
         if ManagerProfile.objects.filter(legacy_manager_id=value).exists():
-            raise serializers.ValidationError("A manager with this ID already exists.")
+            raise serializers.ValidationError(
+                "A manager with this ID already exists."
+            )
         return value
 
     def validate(self, attrs):
         if attrs["password"] != attrs.pop("password_confirm"):
-            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
-        candidate = CustomUser(**{name: attrs.get(name, "") for name in ("username", "email", "first_name", "last_name")})
+            raise serializers.ValidationError({
+                "password_confirm": "Passwords do not match.",
+            })
+        candidate = CustomUser(**{
+            name: attrs.get(name, "")
+            for name in ("username", "email", "first_name", "last_name")
+        })
         validate_password(attrs["password"], user=candidate)
         role = attrs.get("role", CustomUser.Role.USER)
         if role == CustomUser.Role.ADMIN:
-            raise serializers.ValidationError({"role": "Administrators must be provisioned through the trusted management command, not the web panel."})
+            raise serializers.ValidationError({
+                "role": (
+                    "Administrators must be provisioned through the "
+                    "trusted management command, not the web panel."
+                ),
+            })
         legacy_manager_id = attrs.get("legacy_manager_id")
         if role == CustomUser.Role.MANAGER and not legacy_manager_id:
-            raise serializers.ValidationError({"legacy_manager_id": "A manager ID is required."})
+            raise serializers.ValidationError({
+                "legacy_manager_id": "A manager ID is required.",
+            })
         if role != CustomUser.Role.MANAGER and legacy_manager_id:
-            raise serializers.ValidationError({"legacy_manager_id": "Only managers can have a manager ID."})
+            raise serializers.ValidationError({
+                "legacy_manager_id": "Only managers can have a manager ID.",
+            })
         return attrs
 
     @transaction.atomic
@@ -296,7 +519,10 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
             **validated_data,
         )
         if role == CustomUser.Role.MANAGER:
-            ManagerProfile.objects.create(user=user, legacy_manager_id=legacy_manager_id)
+            ManagerProfile.objects.create(
+                user=user,
+                legacy_manager_id=legacy_manager_id,
+            )
         return user
 
 
@@ -312,7 +538,13 @@ class ManagerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ManagerProfile
-        fields = ["id", "legacy_manager_id", "user", "team", "appointed_at"]
+        fields = [
+            "id",
+            "legacy_manager_id",
+            "user",
+            "team",
+            "appointed_at",
+        ]
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):
@@ -320,7 +552,16 @@ class AnnouncementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Announcement
-        fields = ["id", "title", "body", "status", "author", "author_name", "created_at", "published_at"]
+        fields = [
+            "id",
+            "title",
+            "body",
+            "status",
+            "author",
+            "author_name",
+            "created_at",
+            "published_at",
+        ]
         read_only_fields = ["author", "created_at", "published_at"]
 
     def get_author_name(self, obj):
@@ -332,7 +573,17 @@ class AuditLogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AuditLog
-        fields = ["id", "actor", "actor_name", "action", "entity_type", "entity_id", "details", "ip_address", "created_at"]
+        fields = [
+            "id",
+            "actor",
+            "actor_name",
+            "action",
+            "entity_type",
+            "entity_id",
+            "details",
+            "ip_address",
+            "created_at",
+        ]
 
     def get_actor_name(self, obj):
         return obj.actor.display_name if obj.actor else "System"
