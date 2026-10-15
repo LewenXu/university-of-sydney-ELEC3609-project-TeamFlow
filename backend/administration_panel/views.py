@@ -37,6 +37,7 @@ from core.serializers import (
     TeamWriteSerializer,
     UserSerializer,
     validate_object_payload,
+    parse_positive_integer,
 )
 from core.services import LeagueService
 
@@ -449,18 +450,10 @@ class AdminManagerAssignmentView(APIView):
                     manager.id,
                 )
             elif action in ["assign", "replace"]:
-                team_id = request.data.get("team_id")
-                if isinstance(team_id, bool) or not (
-                    isinstance(team_id, int)
-                    or (
-                        isinstance(team_id, str)
-                        and team_id.isdigit()
-                    )
-                ):
-                    return Response(
-                        {"detail": "Team ID must be a valid integer."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                team_id = parse_positive_integer(
+                    request.data.get("team_id"),
+                    field_name="team_id",
+                )
                 team = Team.objects.filter(pk=team_id).first()
                 if not team:
                     return Response(
@@ -525,8 +518,12 @@ class AdminPlayerListView(APIView):
                 | Q(last_name__icontains=query)
                 | Q(position__label__icontains=query)
             )
-        if team_id.isdigit():
-            queryset = queryset.filter(team_id=int(team_id))
+        if team_id:
+            team_id = parse_positive_integer(
+                team_id,
+                field_name="team",
+            )
+            queryset = queryset.filter(team_id=team_id)
         if state in Player.Status.names:
             queryset = queryset.filter(status_id=Player.Status[state])
         return _pagination(request, queryset, PlayerSerializer)

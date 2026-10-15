@@ -107,7 +107,14 @@ class AdministrationAdditionalOutcomeTests(TestCase):
                     {"action": "assign", "team_id": value}, format="json",
                 )
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.data, {"detail": "Team ID must be a valid integer."})
+                self.assertEqual(
+                    response.data,
+                    {
+                        "team_id": [
+                            "Enter an integer between 1 and 9223372036854775807.",
+                        ],
+                    },
+                )
         self.assertEqual(list(ManagerProfile.objects.values_list("pk", "team_id", "appointed_at")), initial_appointments)
         self.assertFalse(AuditLog.objects.filter(action="ADMIN_MANAGER_ASSIGN").exists())
 
@@ -129,7 +136,7 @@ class AdministrationAdditionalOutcomeTests(TestCase):
 
     def test_player_directory_without_filters_or_with_unrecognised_optional_filters_retains_all_players(self):
         expected_ids = {self.player.pk, self.injured.pk}
-        for query in ["", "?q=   &team=not-an-id&status=UNKNOWN"]:
+        for query in ["", "?q=   &team=   &status=UNKNOWN"]:
             with self.subTest(query=query):
                 response = self.client.get(f"/api/admin/players/{query}")
                 self.assertEqual(response.status_code, 200)

@@ -18,6 +18,33 @@ from .models import (
     Team,
 )
 
+MAX_DATABASE_ID = (1 << 63) - 1
+
+
+def parse_positive_integer(value, *, field_name, maximum=MAX_DATABASE_ID):
+    """Accept bounded positive integers and ASCII decimal strings."""
+    message = f"Enter an integer between 1 and {maximum}."
+
+    if isinstance(value, bool):
+        raise serializers.ValidationError({field_name: [message]})
+
+    if isinstance(value, int):
+        number = value
+    elif (
+        isinstance(value, str)
+        and 1 <= len(value) <= 64
+        and value.isascii()
+        and value.isdecimal()
+    ):
+        number = int(value)
+    else:
+        raise serializers.ValidationError({field_name: [message]})
+
+    if not 1 <= number <= maximum:
+        raise serializers.ValidationError({field_name: [message]})
+
+    return number
+
 class ObjectRequestSerializer(serializers.Serializer):
     """Validate an object body without discarding its existing fields."""
 
