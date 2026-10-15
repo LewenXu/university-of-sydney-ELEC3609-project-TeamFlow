@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 from rest_framework import serializers
@@ -23,8 +24,10 @@ class StrictLoginStringField(serializers.CharField):
     def to_internal_value(self, data):
         if not isinstance(data, str):
             self.fail("invalid")
+
         if self.max_length is not None and len(data) > self.max_length:
             self.fail("max_length", max_length=self.max_length)
+
         return super().to_internal_value(data)
 
 
@@ -57,16 +60,68 @@ class EnumNameField(serializers.Field):
     def to_internal_value(self, value):
         if isinstance(value, bool):
             raise serializers.ValidationError("Select a valid option.")
+
         for choice in self.enum:
             symbol = choice.label if self.use_label else choice.name
+
             if value == symbol or (
                 isinstance(value, int) and value == choice.value
             ):
                 return choice.value
+
         raise serializers.ValidationError("Select a valid option.")
 
 
+class NormalizedUsernameField(serializers.CharField):
+    """Validate the canonical username that will actually be stored."""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            max_length=150,
+            allow_blank=False,
+            trim_whitespace=True,
+            validators=[
+                UnicodeUsernameValidator(),
+                UniqueValidator(
+                    queryset=CustomUser.objects.all(),
+                    lookup="iexact",
+                    message="A user with this username already exists.",
+                ),
+            ],
+            **kwargs,
+        )
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+
+        if len(data) > self.max_length:
+            self.fail("max_length", max_length=self.max_length)
+
+        normalized = CustomUser.normalize_username(data).strip()
+
+        return super().to_internal_value(normalized)
+
+
+def _check_username_available(data, *, instance_id=None):
+    if "username" not in data:
+        return
+
+    queryset = CustomUser.objects.filter(
+        username__iexact=data["username"],
+    )
+
+    if instance_id is not None:
+        queryset = queryset.exclude(pk=instance_id)
+
+    if queryset.exists():
+        raise serializers.ValidationError({
+            "username": ["A user with this username already exists."],
+        })
+
+
 class UserSerializer(serializers.ModelSerializer):
+    username = NormalizedUsernameField()
     display_name = serializers.CharField(read_only=True)
     legacy_manager_id = serializers.SerializerMethodField()
     role = EnumNameField(CustomUser.Role, read_only=True)
@@ -105,27 +160,43 @@ class UserSerializer(serializers.ModelSerializer):
     def validate_email(self, value):
         value = value.strip().lower()
         queryset = CustomUser.objects.filter(email__iexact=value)
+
         if self.instance:
             queryset = queryset.exclude(pk=self.instance.pk)
+
         if queryset.exists():
             raise serializers.ValidationError(
                 "A user with this email already exists."
             )
+
         return value
 
-    def validate_username(self, value):
-        value = value.strip()
-        queryset = CustomUser.objects.filter(username__iexact=value)
-        if self.instance:
-            queryset = queryset.exclude(pk=self.instance.pk)
-        if queryset.exists():
-            raise serializers.ValidationError(
-                "A user with this username already exists."
+    def update(self, instance, validated_data):
+        instance_id = instance.pk
+
+        try:
+            with transaction.atomic():
+                locked = CustomUser.objects.select_for_update().get(
+                    pk=instance_id,
+                )
+
+                _check_username_available(
+                    validated_data,
+                    instance_id=instance_id,
+                )
+
+                return super().update(locked, validated_data)
+
+        except IntegrityError:
+            _check_username_available(
+                validated_data,
+                instance_id=instance_id,
             )
-        return value
+            raise
 
 
 class RegisterSerializer(serializers.ModelSerializer):
+    username = NormalizedUsernameField()
     first_name = serializers.CharField(max_length=150, allow_blank=False)
     last_name = serializers.CharField(max_length=150, allow_blank=False)
     password = serializers.CharField(
@@ -150,18 +221,12 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
+
         if CustomUser.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(
                 "A user with this email already exists."
             )
-        return value
 
-    def validate_username(self, value):
-        value = value.strip()
-        if CustomUser.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError(
-                "A user with this username already exists."
-            )
         return value
 
     def validate(self, attrs):
@@ -169,18 +234,29 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "password_confirm": "Passwords do not match.",
             })
+
         candidate = CustomUser(**{
             name: attrs.get(name, "")
             for name in ("username", "email", "first_name", "last_name")
         })
+
         validate_password(attrs["password"], user=candidate)
+
         return attrs
 
     def create(self, validated_data):
-        return CustomUser.objects.create_user(
-            role=CustomUser.Role.USER,
-            **validated_data,
-        )
+        try:
+            with transaction.atomic():
+                _check_username_available(validated_data)
+
+                return CustomUser.objects.create_user(
+                    role=CustomUser.Role.USER,
+                    **validated_data,
+                )
+
+        except IntegrityError:
+            _check_username_available(validated_data)
+            raise
 
 
 class PlayerSerializer(serializers.ModelSerializer):
@@ -281,8 +357,10 @@ class TeamSerializer(serializers.ModelSerializer):
 
     def get_manager(self, obj):
         profile = getattr(obj, "manager_profile", None)
+
         if not profile:
             return None
+
         return {
             "id": profile.id,
             "legacy_manager_id": profile.legacy_manager_id,
@@ -295,6 +373,7 @@ class TeamSerializer(serializers.ModelSerializer):
 
     def get_active_count(self, obj):
         annotated = getattr(obj, "active_count", None)
+
         return (
             annotated
             if annotated is not None
@@ -303,11 +382,15 @@ class TeamSerializer(serializers.ModelSerializer):
 
     def get_is_favourite(self, obj):
         request = self.context.get("request")
+
         if not request or not request.user.is_authenticated:
             return False
+
         prefetched = getattr(obj, "viewer_favourites", None)
+
         if prefetched is not None:
             return bool(prefetched)
+
         return Favourite.objects.filter(
             user=request.user,
             team=obj,
@@ -334,9 +417,7 @@ class TeamWriteSerializer(serializers.ModelSerializer):
             )
         ],
     )
-
     status = EnumNameField(Team.Status, required=True)
-
     accent_color = serializers.RegexField(
         r"^#[0-9A-Fa-f]{6}$",
         max_length=7,
@@ -404,8 +485,7 @@ class TeamWriteSerializer(serializers.ModelSerializer):
                 return super().create(validated_data)
 
         except IntegrityError:
-            # The failed atomic block has already rolled back.
-            # Only identify an actual slug collision as a slug error.
+            # Inspect conflicts only after the failed write has rolled back.
             self._raise_slug_conflict(validated_data["slug"])
             raise
 
@@ -424,13 +504,13 @@ class TeamWriteSerializer(serializers.ModelSerializer):
                 return super().update(locked, validated_data)
 
         except IntegrityError:
-            # Rollback also preserves changes made by Team.save(),
-            # including manager appointment cleanup.
+            # Rollback also preserves manager appointment changes.
             self._raise_slug_conflict(
                 attempted_slug,
                 instance_id=instance_id,
             )
             raise
+
 
 class AdminPlayerWriteSerializer(serializers.ModelSerializer):
     position = EnumNameField(
@@ -475,6 +555,7 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
 
 
 class AdminUserCreateSerializer(serializers.ModelSerializer):
+    username = NormalizedUsernameField()
     password = serializers.CharField(
         write_only=True,
         trim_whitespace=False,
@@ -512,18 +593,12 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
+
         if CustomUser.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError(
                 "A user with this email already exists."
             )
-        return value
 
-    def validate_username(self, value):
-        value = value.strip()
-        if CustomUser.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError(
-                "A user with this username already exists."
-            )
         return value
 
     def validate_legacy_manager_id(self, value):
@@ -531,6 +606,7 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "A manager with this ID already exists."
             )
+
         return value
 
     def validate(self, attrs):
@@ -538,12 +614,16 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "password_confirm": "Passwords do not match.",
             })
+
         candidate = CustomUser(**{
             name: attrs.get(name, "")
             for name in ("username", "email", "first_name", "last_name")
         })
+
         validate_password(attrs["password"], user=candidate)
+
         role = attrs.get("role", CustomUser.Role.USER)
+
         if role == CustomUser.Role.ADMIN:
             raise serializers.ValidationError({
                 "role": (
@@ -551,34 +631,49 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
                     "trusted management command, not the web panel."
                 ),
             })
+
         legacy_manager_id = attrs.get("legacy_manager_id")
+
         if role == CustomUser.Role.MANAGER and not legacy_manager_id:
             raise serializers.ValidationError({
                 "legacy_manager_id": "A manager ID is required.",
             })
+
         if role != CustomUser.Role.MANAGER and legacy_manager_id:
             raise serializers.ValidationError({
                 "legacy_manager_id": "Only managers can have a manager ID.",
             })
+
         return attrs
 
-    @transaction.atomic
     def create(self, validated_data):
-        legacy_manager_id = validated_data.pop("legacy_manager_id", None)
-        role = validated_data.get("role", CustomUser.Role.USER)
-        password = validated_data.pop("password")
-        user = CustomUser.objects.create_user(
-            password=password,
-            is_staff=role == CustomUser.Role.ADMIN,
-            is_superuser=False,
-            **validated_data,
-        )
-        if role == CustomUser.Role.MANAGER:
-            ManagerProfile.objects.create(
-                user=user,
-                legacy_manager_id=legacy_manager_id,
-            )
-        return user
+        data = dict(validated_data)
+        legacy_manager_id = data.pop("legacy_manager_id", None)
+        role = data.get("role", CustomUser.Role.USER)
+        password = data.pop("password")
+
+        try:
+            with transaction.atomic():
+                _check_username_available(data)
+
+                user = CustomUser.objects.create_user(
+                    password=password,
+                    is_staff=role == CustomUser.Role.ADMIN,
+                    is_superuser=False,
+                    **data,
+                )
+
+                if role == CustomUser.Role.MANAGER:
+                    ManagerProfile.objects.create(
+                        user=user,
+                        legacy_manager_id=legacy_manager_id,
+                    )
+
+                return user
+
+        except IntegrityError:
+            _check_username_available(data)
+            raise
 
 
 class AnnouncementWriteSerializer(serializers.ModelSerializer):
