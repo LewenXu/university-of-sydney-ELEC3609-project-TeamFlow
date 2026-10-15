@@ -1,5 +1,6 @@
 import json
-from datetime import timedelta
+import math
+from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -20,6 +21,7 @@ class MatchdayWeatherService:
     LOCATION = "Sydney, NSW"
     ENDPOINT = "https://api.open-meteo.com/v1/forecast"
     MAX_RESPONSE_BYTES = 64 * 1024
+
     CURRENT_FIELDS = (
         "temperature_2m",
         "apparent_temperature",
@@ -28,6 +30,19 @@ class MatchdayWeatherService:
         "wind_speed_10m",
         "is_day",
     )
+
+    DEFAULT_UNITS = {
+        "temperature_2m": "°C",
+        "apparent_temperature": "°C",
+        "precipitation": "mm",
+        "wind_speed_10m": "km/h",
+    }
+
+    WEATHER_CODES = frozenset({
+        0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57,
+        61, 63, 65, 66, 67, 71, 73, 75, 77,
+        80, 81, 82, 85, 86, 95, 96, 97, 99,
+    })
 
     @classmethod
     def get_conditions(cls):
@@ -44,9 +59,12 @@ class MatchdayWeatherService:
             payload = cls._fetch()
         except ExternalWeatherError:
             if snapshot and snapshot.payload:
-                snapshot.last_error = "The provider was unavailable during the latest refresh."
+                snapshot.last_error = (
+                    "The provider was unavailable during the latest refresh."
+                )
                 snapshot.save(update_fields=["last_error"])
                 return cls._response(snapshot, cached=True, stale=True)
+
             return {
                 "available": False,
                 "provider": "Open-Meteo",
@@ -56,16 +74,21 @@ class MatchdayWeatherService:
                 "message": "Match-day weather is temporarily unavailable.",
             }
 
-        ttl_seconds = max(60, int(getattr(settings, "EXTERNAL_WEATHER_CACHE_SECONDS", 1800)))
+        ttl_seconds = max(
+            60,
+            int(getattr(settings, "EXTERNAL_WEATHER_CACHE_SECONDS", 1800)),
+        )
+
         snapshot, _ = ExternalApiSnapshot.objects.update_or_create(
             provider=cls.PROVIDER,
             cache_key=cls.CACHE_KEY,
             defaults={
                 "payload": payload,
-                "expires_at": now + timedelta(seconds=ttl_seconds),
+                "expires_at": timezone.now() + timedelta(seconds=ttl_seconds),
                 "last_error": "",
             },
         )
+
         return cls._response(snapshot, cached=False, stale=False)
 
     @classmethod
@@ -77,6 +100,7 @@ class MatchdayWeatherService:
             "timezone": "Australia/Sydney",
             "forecast_days": "1",
         }
+
         request = Request(
             f"{cls.ENDPOINT}?{urlencode(params)}",
             headers={
@@ -84,50 +108,148 @@ class MatchdayWeatherService:
                 "User-Agent": "TeamFlow/2.0 match-day-weather",
             },
         )
-        timeout = float(getattr(settings, "EXTERNAL_API_TIMEOUT_SECONDS", 3.0))
+
+        timeout = float(
+            getattr(settings, "EXTERNAL_API_TIMEOUT_SECONDS", 3.0)
+        )
 
         try:
             with urlopen(request, timeout=timeout) as response:
-                status_code = getattr(response, "status", 200)
-                if status_code != 200:
-                    raise ExternalWeatherError("Unexpected provider response.")
+                if getattr(response, "status", 200) != 200:
+                    raise ExternalWeatherError(
+                        "Unexpected provider response."
+                    )
+
                 raw = response.read(cls.MAX_RESPONSE_BYTES + 1)
-        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
-            raise ExternalWeatherError("Weather provider request failed.") from exc
+
+        except (
+            HTTPError,
+            URLError,
+            TimeoutError,
+            OSError,
+            ValueError,
+        ) as exc:
+            raise ExternalWeatherError(
+                "Weather provider request failed."
+            ) from exc
 
         if len(raw) > cls.MAX_RESPONSE_BYTES:
-            raise ExternalWeatherError("Weather provider response was too large.")
+            raise ExternalWeatherError(
+                "Weather provider response was too large."
+            )
 
         try:
             document = json.loads(raw.decode("utf-8"))
-            current = document["current"]
-            units = document.get("current_units", {})
-            values = {field: current[field] for field in cls.CURRENT_FIELDS}
-            values["time"] = current["time"]
-        except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
-            raise ExternalWeatherError("Weather provider returned malformed data.") from exc
+        except (
+            UnicodeDecodeError,
+            ValueError,
+            RecursionError,
+        ) as exc:
+            raise ExternalWeatherError(
+                "Weather provider returned malformed JSON."
+            ) from exc
 
-        numeric_fields = (
-            "temperature_2m",
-            "apparent_temperature",
-            "precipitation",
-            "weather_code",
-            "wind_speed_10m",
-            "is_day",
-        )
-        if any(not isinstance(values[field], (int, float)) for field in numeric_fields):
-            raise ExternalWeatherError("Weather provider returned invalid values.")
-        if not isinstance(values["time"], str):
-            raise ExternalWeatherError("Weather provider returned an invalid timestamp.")
+        return cls._validate_document(document)
+
+    @classmethod
+    def _validate_document(cls, document):
+        if not isinstance(document, dict):
+            raise ExternalWeatherError(
+                "Weather provider returned an invalid document."
+            )
+
+        current = document.get("current")
+        units = document.get("current_units", {})
+
+        if not isinstance(current, dict) or not isinstance(units, dict):
+            raise ExternalWeatherError(
+                "Weather provider returned malformed data."
+            )
+
+        values = {}
+
+        for field in cls.CURRENT_FIELDS:
+            value = current.get(field)
+
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ExternalWeatherError(
+                    "Weather provider returned invalid values."
+                )
+
+            try:
+                finite = math.isfinite(value)
+            except OverflowError as exc:
+                raise ExternalWeatherError(
+                    "Weather provider returned oversized values."
+                ) from exc
+
+            if not finite:
+                raise ExternalWeatherError(
+                    "Weather provider returned non-finite values."
+                )
+
+            values[field] = value
+
+        if values["precipitation"] < 0 or values["wind_speed_10m"] < 0:
+            raise ExternalWeatherError(
+                "Weather provider returned negative measurements."
+            )
+
+        if (
+            type(values["weather_code"]) is not int
+            or values["weather_code"] not in cls.WEATHER_CODES
+        ):
+            raise ExternalWeatherError(
+                "Weather provider returned an invalid weather code."
+            )
+
+        if (
+            type(values["is_day"]) is not int
+            or values["is_day"] not in (0, 1)
+        ):
+            raise ExternalWeatherError(
+                "Weather provider returned an invalid day indicator."
+            )
+
+        timestamp = current.get("time")
+
+        if (
+            not isinstance(timestamp, str)
+            or not 1 <= len(timestamp) <= 64
+            or "T" not in timestamp
+        ):
+            raise ExternalWeatherError(
+                "Weather provider returned an invalid timestamp."
+            )
+
+        try:
+            datetime.fromisoformat(timestamp)
+        except ValueError as exc:
+            raise ExternalWeatherError(
+                "Weather provider returned an invalid timestamp."
+            ) from exc
+
+        values["time"] = timestamp
+
+        validated_units = {}
+
+        for field, default in cls.DEFAULT_UNITS.items():
+            unit = units.get(field, default)
+
+            if (
+                not isinstance(unit, str)
+                or not unit.strip()
+                or len(unit) > 32
+            ):
+                raise ExternalWeatherError(
+                    "Weather provider returned invalid units."
+                )
+
+            validated_units[field] = unit.strip()
 
         return {
             "current": values,
-            "units": {
-                "temperature_2m": units.get("temperature_2m", "°C"),
-                "apparent_temperature": units.get("apparent_temperature", "°C"),
-                "precipitation": units.get("precipitation", "mm"),
-                "wind_speed_10m": units.get("wind_speed_10m", "km/h"),
-            },
+            "units": validated_units,
         }
 
     @classmethod
