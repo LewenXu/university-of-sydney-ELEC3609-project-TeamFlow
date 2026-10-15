@@ -419,3 +419,27 @@ Weather cache refreshes use a shared database lease with expiring ownership.
 Lease expiry allows recovery from an abandoned refresh. If an original
 worker continues beyond its lease, provider requests may overlap;
 expired ownership prevents its result from overwriting newer data.
+
+## Team slug validation verification — 2026-10-15
+
+Duplicate explicit team slugs return a field-level HTTP 400 response.
+
+- Creating or editing a team with another team's slug is rejected.
+- Editing a team without changing its own slug remains valid.
+- Partial updates without a slug preserve the existing slug.
+- Missing or blank slugs retain automatic generation and suffix handling.
+- Deterministic tests simulate a slug being occupied after validation
+  and exercise the actual database uniqueness constraint.
+- Rejected updates preserve team data and manager appointments.
+- Unrelated integrity errors are not mislabeled as slug conflicts.
+- Targeted slug tests: 10/10 passed.
+- Full backend suite: 202/202 passed.
+- Combined application line/branch coverage: 99%, with 1650 statements,
+  370 branches and one uncovered statement, excluding tests and migrations.
+- Django system and migration checks passed; no new migration was required.
+- Existing browser regression: Chromium 12/12, Firefox 12/12 and
+  Google Chrome 12/12 passed.
+- Spawned browser-test services stopped successfully.
+
+The new slug scenarios are covered by backend tests. The existing browser
+suite verifies regression behaviour and does not add dedicated slug cases.

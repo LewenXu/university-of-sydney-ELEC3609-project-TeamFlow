@@ -1,7 +1,8 @@
 from django.contrib.auth.password_validation import validate_password
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .auth_utils import LOGIN_IDENTIFIER_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH
 from .models import (
@@ -326,8 +327,16 @@ class TeamWriteSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
         max_length=180,
+        validators=[
+            UniqueValidator(
+                queryset=Team.objects.all(),
+                message="A team with this slug already exists.",
+            )
+        ],
     )
+
     status = EnumNameField(Team.Status, required=True)
+
     accent_color = serializers.RegexField(
         r"^#[0-9A-Fa-f]{6}$",
         max_length=7,
@@ -359,23 +368,69 @@ class TeamWriteSerializer(serializers.ModelSerializer):
                 "team_name",
                 getattr(self.instance, "team_name", ""),
             )
+
             base = (slugify(f"{local_name}-{team_name}") or "team")[:170]
             candidate = base
             suffix = 2
+
             existing = Team.objects.all()
+
             if self.instance:
                 existing = existing.exclude(pk=self.instance.pk)
+
             while existing.filter(slug=candidate).exists():
                 candidate = f"{base}-{suffix}"
                 suffix += 1
+
             attrs["slug"] = candidate
+
         return attrs
 
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        instance = Team.objects.select_for_update().get(pk=instance.pk)
-        return super().update(instance, validated_data)
+    @staticmethod
+    def _raise_slug_conflict(slug, *, instance_id=None):
+        existing = Team.objects.filter(slug=slug)
 
+        if instance_id is not None:
+            existing = existing.exclude(pk=instance_id)
+
+        if existing.exists():
+            raise serializers.ValidationError({
+                "slug": ["A team with this slug already exists."],
+            })
+
+    def create(self, validated_data):
+        try:
+            with transaction.atomic():
+                return super().create(validated_data)
+
+        except IntegrityError:
+            # The failed atomic block has already rolled back.
+            # Only identify an actual slug collision as a slug error.
+            self._raise_slug_conflict(validated_data["slug"])
+            raise
+
+    def update(self, instance, validated_data):
+        instance_id = instance.pk
+        attempted_slug = validated_data.get("slug", instance.slug)
+
+        try:
+            with transaction.atomic():
+                locked = Team.objects.select_for_update().get(
+                    pk=instance_id,
+                )
+
+                attempted_slug = validated_data.get("slug", locked.slug)
+
+                return super().update(locked, validated_data)
+
+        except IntegrityError:
+            # Rollback also preserves changes made by Team.save(),
+            # including manager appointment cleanup.
+            self._raise_slug_conflict(
+                attempted_slug,
+                instance_id=instance_id,
+            )
+            raise
 
 class AdminPlayerWriteSerializer(serializers.ModelSerializer):
     position = EnumNameField(
