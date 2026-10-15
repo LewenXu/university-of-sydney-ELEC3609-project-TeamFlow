@@ -349,4 +349,23 @@ authentication. Username lookup follows Django's normalization rules.
 - Browser-test services stopped successfully after both runs.
 
 This verification covers login input validation. Logout failure feedback
-and weather API resilience are separate pending changes.
+is verified in the following section. Weather API resilience remains
+a separate pending change.
+
+## Logout failure feedback verification — 2026-10-15
+
+Logout failure and retry behaviour was verified for supporter and
+administrator accounts.
+
+- Network and server failures display an error and allow another attempt.
+- Failed logout requests preserve the authenticated session.
+- Retrying successfully logs the user out.
+- Reloading after successful logout preserves the signed-out state.
+- Frontend lint and production build passed.
+- Targeted logout tests: 8/8 passed across Chromium and Firefox.
+- Full browser regression: Chromium 12/12, Firefox 12/12,
+  and installed Google Chrome 12/12 passed.
+- Both full browser runs stopped their spawned services.
+
+The targeted logout tests are included in the full regression totals.
+Backend unit tests were not rerun as part of this frontend change.
