@@ -341,3 +341,19 @@ class ExternalApiSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.provider}:{self.cache_key}"
+
+class ExternalApiRefreshLease(models.Model):
+    """Shared, expiring ownership of an external API cache refresh."""
+
+    provider = models.CharField(max_length=40)
+    cache_key = models.CharField(max_length=120)
+    owner = models.CharField(max_length=32, blank=True, default="")
+    expires_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "cache_key"],
+                name="unique_external_api_refresh_lease",
+            )
+        ]

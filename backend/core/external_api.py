@@ -1,14 +1,16 @@
 import json
 import math
+import uuid
 from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
-from .models import ExternalApiSnapshot
+from .models import ExternalApiRefreshLease, ExternalApiSnapshot
 
 
 class ExternalWeatherError(Exception):
@@ -20,7 +22,10 @@ class MatchdayWeatherService:
     CACHE_KEY = "sydney-matchday-current"
     LOCATION = "Sydney, NSW"
     ENDPOINT = "https://api.open-meteo.com/v1/forecast"
+
     MAX_RESPONSE_BYTES = 64 * 1024
+    REFRESH_LEASE_SECONDS = 30
+    FAILURE_RETRY_SECONDS = 5
 
     CURRENT_FIELDS = (
         "temperature_2m",
@@ -45,51 +50,162 @@ class MatchdayWeatherService:
     })
 
     @classmethod
-    def get_conditions(cls):
-        now = timezone.now()
-        snapshot = ExternalApiSnapshot.objects.filter(
+    def _snapshot(cls):
+        return ExternalApiSnapshot.objects.filter(
             provider=cls.PROVIDER,
             cache_key=cls.CACHE_KEY,
         ).first()
 
-        if snapshot and snapshot.expires_at > now and snapshot.payload:
-            return cls._response(snapshot, cached=True, stale=False)
+    @classmethod
+    def _fallback(cls, *, cached=True):
+        snapshot = cls._snapshot()
 
-        try:
-            payload = cls._fetch()
-        except ExternalWeatherError:
-            if snapshot and snapshot.payload:
-                snapshot.last_error = (
-                    "The provider was unavailable during the latest refresh."
-                )
-                snapshot.save(update_fields=["last_error"])
-                return cls._response(snapshot, cached=True, stale=True)
+        if snapshot and snapshot.payload:
+            return cls._response(
+                snapshot,
+                cached=cached,
+                stale=snapshot.expires_at <= timezone.now(),
+            )
 
-            return {
-                "available": False,
-                "provider": "Open-Meteo",
-                "location": cls.LOCATION,
-                "cached": False,
-                "stale": False,
-                "message": "Match-day weather is temporarily unavailable.",
-            }
+        return {
+            "available": False,
+            "provider": "Open-Meteo",
+            "location": cls.LOCATION,
+            "cached": False,
+            "stale": False,
+            "message": "Match-day weather is temporarily unavailable.",
+        }
 
-        ttl_seconds = max(
-            60,
-            int(getattr(settings, "EXTERNAL_WEATHER_CACHE_SECONDS", 1800)),
-        )
-
-        snapshot, _ = ExternalApiSnapshot.objects.update_or_create(
+    @classmethod
+    def _acquire_refresh(cls):
+        lease, _ = ExternalApiRefreshLease.objects.get_or_create(
             provider=cls.PROVIDER,
             cache_key=cls.CACHE_KEY,
-            defaults={
-                "payload": payload,
-                "expires_at": timezone.now() + timedelta(seconds=ttl_seconds),
-                "last_error": "",
-            },
         )
 
-        return cls._response(snapshot, cached=False, stale=False)
+        now = timezone.now()
+        token = uuid.uuid4().hex
+
+        claimed = ExternalApiRefreshLease.objects.filter(
+            pk=lease.pk,
+            expires_at__lte=now,
+        ).update(
+            owner=token,
+            expires_at=now + timedelta(
+                seconds=cls.REFRESH_LEASE_SECONDS,
+            ),
+        )
+
+        return token if claimed else None
+
+    @classmethod
+    def _publish(cls, token, payload):
+        # This conditional write holds the lease row's write lock until
+        # the short transaction commits. Provider I/O happens outside it.
+        with transaction.atomic():
+            now = timezone.now()
+
+            owned = ExternalApiRefreshLease.objects.filter(
+                provider=cls.PROVIDER,
+                cache_key=cls.CACHE_KEY,
+                owner=token,
+                expires_at__gt=now,
+            ).update(owner=token)
+
+            if not owned:
+                return False
+
+            if payload is None:
+                ExternalApiSnapshot.objects.filter(
+                    provider=cls.PROVIDER,
+                    cache_key=cls.CACHE_KEY,
+                ).update(
+                    last_error=(
+                        "The provider was unavailable during "
+                        "the latest refresh."
+                    ),
+                )
+            else:
+                ttl_seconds = max(
+                    60,
+                    int(
+                        getattr(
+                            settings,
+                            "EXTERNAL_WEATHER_CACHE_SECONDS",
+                            1800,
+                        )
+                    ),
+                )
+
+                ExternalApiSnapshot.objects.update_or_create(
+                    provider=cls.PROVIDER,
+                    cache_key=cls.CACHE_KEY,
+                    defaults={
+                        "payload": payload,
+                        "expires_at": now + timedelta(
+                            seconds=ttl_seconds,
+                        ),
+                        "last_error": "",
+                    },
+                )
+
+            return True
+
+    @classmethod
+    def _release_refresh(cls, token, *, failed=False):
+        delay = cls.FAILURE_RETRY_SECONDS if failed else 0
+
+        ExternalApiRefreshLease.objects.filter(
+            provider=cls.PROVIDER,
+            cache_key=cls.CACHE_KEY,
+            owner=token,
+        ).update(
+            owner="",
+            expires_at=timezone.now() + timedelta(seconds=delay),
+        )
+
+    @classmethod
+    def get_conditions(cls):
+        snapshot = cls._snapshot()
+
+        if (
+            snapshot
+            and snapshot.payload
+            and snapshot.expires_at > timezone.now()
+        ):
+            return cls._response(snapshot, cached=True, stale=False)
+
+        token = cls._acquire_refresh()
+
+        if token is None:
+            return cls._fallback()
+
+        failed = False
+
+        try:
+            # Another worker may have populated the cache between
+            # our initial read and successful lease acquisition.
+            snapshot = cls._snapshot()
+
+            if (
+                snapshot
+                and snapshot.payload
+                and snapshot.expires_at > timezone.now()
+            ):
+                return cls._response(snapshot, cached=True, stale=False)
+
+            try:
+                payload = cls._fetch()
+            except ExternalWeatherError:
+                failed = True
+                cls._publish(token, None)
+                return cls._fallback()
+
+            published = cls._publish(token, payload)
+            return cls._fallback(cached=not published)
+
+        finally:
+            cls._release_refresh(token, failed=failed)
 
     @classmethod
     def _fetch(cls):
