@@ -443,3 +443,33 @@ Duplicate explicit team slugs return a field-level HTTP 400 response.
 
 The new slug scenarios are covered by backend tests. The existing browser
 suite verifies regression behaviour and does not add dedicated slug cases.
+
+## Username normalization verification — 2026-10-15
+
+Registration, supporter profile updates and administrator account
+creation share the same username normalization and validation rules.
+
+- Usernames are normalized using Django's NFKC normalization before
+  character, normalized-length and uniqueness validation.
+- Non-string, blank and overlong usernames are rejected.
+- Normalized collisions return field-level HTTP 400 errors.
+- Profile updates exclude the current account from uniqueness checks.
+- Username availability is rechecked inside the save transaction.
+- Rejected profile updates preserve stored account data.
+- Manager account and profile creation remain atomic.
+- Password similarity checks use the canonical username.
+- Canonical and compatible Unicode usernames were verified through login.
+- The local account scan found no non-canonical usernames or potential
+  normalized collisions.
+- Targeted tests: 17/17 passed.
+- Full backend suite: 219/219 passed.
+- Application line/branch coverage: 99%, with 1676 statements,
+  372 branches and three uncovered statements, excluding tests and migrations.
+- Django system checks passed; no migration changes detected.
+- Existing browser regression: Chromium 12/12, Firefox 12/12 and
+  Google Chrome 12/12 passed.
+- Spawned browser-test services stopped successfully.
+
+Post-validation collision tests simulate competing writes deterministically.
+They are not multi-process concurrency tests. Dedicated normalization
+scenarios are covered by backend tests.
