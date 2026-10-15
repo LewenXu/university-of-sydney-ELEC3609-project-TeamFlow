@@ -390,5 +390,32 @@ Weather provider responses are validated before being cached.
   Chrome 12/12 passed.
 - Spawned browser-test services stopped successfully.
 
-Concurrent weather cache refresh coordination remains a separate
-pending change.
+Concurrent weather cache refresh coordination is verified in the
+following section.
+
+## Weather cache concurrency verification — 2026-10-15
+
+Weather cache refreshes use a shared database lease with expiring ownership.
+
+- One process refreshes each cache key while its lease remains valid.
+- Competing requests return explicitly stale cached data when available,
+  or a controlled unavailable result when no snapshot exists.
+- Expired leases can be reclaimed.
+- Previous owners cannot overwrite newer results or release another
+  owner's lease.
+- Provider failures introduce a short retry cooldown.
+- Provider requests run outside the refresh publication transaction.
+- Independent-process tests passed using an isolated SQLite database.
+- Targeted weather tests: 51/51 passed.
+- Full backend suite: 192/192 passed.
+- Combined application line/branch coverage: 100%, covering 1628
+  statements and 366 branches, excluding tests and migrations.
+- Django system and migration consistency checks passed.
+- Migration core.0004_external_api applied successfully.
+- Browser regression: Chromium 12/12, Firefox 12/12 and Google
+  Chrome 12/12 passed.
+- Spawned browser-test services stopped successfully.
+
+Lease expiry allows recovery from an abandoned refresh. If an original
+worker continues beyond its lease, provider requests may overlap;
+expired ownership prevents its result from overwriting newer data.
