@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FiArrowRight, FiCheckCircle, FiCloudRain, FiGlobe, FiShield, FiThermometer, FiUsers, FiWind, FiZap } from 'react-icons/fi'
+import { FiArrowRight, FiCheckCircle, FiCloudRain, FiGlobe, FiRefreshCw, FiShield, FiThermometer, FiUsers, FiWind, FiZap } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
 import api, { isCanceled } from '../../api/client.js'
 import LoadError from '../../components/LoadError.jsx'
@@ -15,16 +15,25 @@ export default function Home() {
   }, [])
   const { data, error, retry } = useApiResource(requestHome, 'The league homepage could not be loaded.')
   const [weather, setWeather] = useState(null)
+  const [weatherLoading, setWeatherLoading] = useState(true)
+
+  const requestWeather = useCallback(async (signal) => {
+    setWeatherLoading(true)
+    try {
+      const { data: payload } = await api.get('/weather/', { signal })
+      setWeather(payload)
+    } catch (err) {
+      if (!isCanceled(err)) setWeather({ available: false, message: 'Match-day weather is temporarily unavailable.' })
+    } finally {
+      if (!signal?.aborted) setWeatherLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
-    api.get('/weather/', { signal: controller.signal })
-      .then(({ data: payload }) => setWeather(payload))
-      .catch((err) => {
-        if (!isCanceled(err)) setWeather({ available: false, message: 'Match-day weather is temporarily unavailable.' })
-      })
+    requestWeather(controller.signal)
     return () => controller.abort()
-  }, [])
+  }, [requestWeather])
 
   if (error) return <div className="section-wrap"><LoadError message={error} onRetry={retry} /></div>
   if (!data) return <PageLoader label="Bringing the league together" />
@@ -81,7 +90,7 @@ export default function Home() {
             <div><FiWind /><span><strong>{weather.current.wind_speed_10m} {weather.units.wind_speed_10m}</strong><small>Wind speed</small></span></div>
             <div className="weather-source"><span>{weather.location}</span><small>{weather.stale ? 'Last known conditions · provider refresh pending' : weather.cached ? 'Cached current conditions' : 'Fresh provider response'}</small></div>
           </div>
-        ) : <div className="weather-card unavailable" role="status"><FiCloudRain /><span><strong>Weather temporarily unavailable</strong><small>{weather.message}</small></span></div>}
+        ) : <div className="weather-card unavailable" role="status"><div><FiCloudRain /><span><strong>Weather temporarily unavailable</strong><small>{weather.message}</small></span></div><button type="button" className="button subtle" disabled={weatherLoading} onClick={() => requestWeather()}><FiRefreshCw /> {weatherLoading ? 'Retrying…' : 'Retry weather'}</button></div>}
       </section>
 
       <section className="section-wrap featured-section">

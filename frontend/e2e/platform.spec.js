@@ -47,6 +47,36 @@ test('homepage reports an API failure and supports retry', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Every club/i })).toBeVisible()
 })
 
+test('weather failure can be retried without reloading the homepage', async ({ page }) => {
+  let weatherRequests = 0
+  await page.route('**/api/weather/', async (route) => {
+    weatherRequests += 1
+    if (weatherRequests === 1) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Weather provider unavailable.' }) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        available: true,
+        cached: false,
+        stale: false,
+        location: 'Sydney, NSW',
+        current: { temperature_2m: 21, apparent_temperature: 20, precipitation: 0, wind_speed_10m: 12 },
+        units: { temperature_2m: '°C', apparent_temperature: '°C', precipitation: 'mm', wind_speed_10m: 'km/h' },
+      }),
+    })
+  })
+
+  await page.goto('/')
+  await expect(page.getByText('Weather temporarily unavailable')).toBeVisible()
+  await page.getByRole('button', { name: /Retry weather/i }).click()
+  await expect(page.getByText('Sydney, NSW')).toBeVisible()
+  await expect(page.getByText('21°C')).toBeVisible()
+  expect(weatherRequests).toBe(2)
+})
+
 test('administrator announcement modal is keyboard accessible and CRUD works', async ({ page, browserName }) => {
   const title = `Browser audit ${browserName} ${Date.now()}`
   await page.goto('/control/login')
