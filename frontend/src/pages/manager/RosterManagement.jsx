@@ -67,7 +67,16 @@ export default function RosterManagement() {
     try { await ensureCsrf(); await api.post(`/manager/players/${playerId}/waitlist/`); setNotice({ type: 'success', text: 'Player returned to the waitlist and remains signed.' }); await load() } catch (err) { setNotice({ type: 'error', text: errorMessage(err) }) } finally { setBusy(false) }
   }
 
-  if (loadError) return <div className="manager-page"><LoadError message={loadError} onRetry={load} /></div>
+  if (loadError) {
+    return (
+      <div className="manager-page">
+        <LoadError
+          message={loadError}
+          onRetry={() => load()}
+        />
+      </div>
+    )
+  }
   if (!data) return <PageLoader label="Loading roster" />
   if (data.noTeam) return <div className="manager-page"><EmptyState title="Choose a club first" body="Roster tools unlock after you accept an available team assignment." action={<Link className="button primary" to="/manager/assignment">Choose a team <FiArrowRight /></Link>} /></div>
   const emptySlots = data.active_slots.filter((slot) => !slot.player).map((slot) => slot.slot_number)

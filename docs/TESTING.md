@@ -526,3 +526,23 @@ Verification:
 - No migration changes were detected.
 - Chromium and Firefox browser checks: 24 passed.
 - Google Chrome browser checks: 12 passed.
+
+## Manager roster retry
+
+Fixed the roster error-page retry callback so that React click events
+are not passed to Axios as an AbortSignal.
+
+Initial page loading retains AbortController cancellation.
+
+Added browser regression tests for HTTP 503 and network failures.
+Each scenario verifies the initial error state, another request during
+a continuing outage, and successful roster recovery after the outage
+ends. Successful recovery displays the roster and removes the retry UI.
+
+Verification:
+- Frontend lint passed.
+- Frontend production build passed.
+- Targeted Chromium/Firefox tests: 4 passed.
+- Targeted Google Chrome tests: 2 passed.
+- Complete Chromium/Firefox suite: 28 passed.
+- Complete Google Chrome suite: 14 passed.
