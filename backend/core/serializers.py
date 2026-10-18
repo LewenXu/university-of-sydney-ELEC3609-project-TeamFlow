@@ -6,7 +6,11 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from collections.abc import Mapping
 
-from .auth_utils import LOGIN_IDENTIFIER_MAX_LENGTH, LOGIN_PASSWORD_MAX_LENGTH
+from .auth_utils import (
+    LOGIN_IDENTIFIER_MAX_LENGTH,
+    LOGIN_PASSWORD_MAX_LENGTH,
+    MAX_LEGACY_MANAGER_ID,
+)
 from .models import (
     ActiveSlot,
     Announcement,
@@ -149,21 +153,59 @@ class NormalizedUsernameField(serializers.CharField):
         return super().to_internal_value(normalized)
 
 
-def _check_username_available(data, *, instance_id=None):
-    if "username" not in data:
-        return
+def _check_account_available(
+    data,
+    *,
+    instance_id=None,
+    legacy_manager_id=None,
+):
+    """Report account values that another request has already stored.
 
-    queryset = CustomUser.objects.filter(
-        username__iexact=data["username"],
-    )
+    Field validators run before the write transaction starts, so a competing
+    request can occupy a unique value in between. This runs again inside the
+    transaction and, after a failed write has rolled back, so a lost race is
+    reported as a field error instead of an unhandled IntegrityError.
+    """
+    errors = {}
 
-    if instance_id is not None:
-        queryset = queryset.exclude(pk=instance_id)
+    if "username" in data:
+        queryset = CustomUser.objects.filter(
+            username__iexact=data["username"],
+        )
 
-    if queryset.exists():
-        raise serializers.ValidationError({
-            "username": ["A user with this username already exists."],
-        })
+        if instance_id is not None:
+            queryset = queryset.exclude(pk=instance_id)
+
+        if queryset.exists():
+            errors["username"] = [
+                "A user with this username already exists.",
+            ]
+
+    if "email" in data:
+        queryset = CustomUser.objects.filter(
+            email__iexact=data["email"],
+        )
+
+        if instance_id is not None:
+            queryset = queryset.exclude(pk=instance_id)
+
+        if queryset.exists():
+            errors["email"] = [
+                "A user with this email already exists.",
+            ]
+
+    if (
+        legacy_manager_id is not None
+        and ManagerProfile.objects.filter(
+            legacy_manager_id=legacy_manager_id,
+        ).exists()
+    ):
+        errors["legacy_manager_id"] = [
+            "A manager with this ID already exists.",
+        ]
+
+    if errors:
+        raise serializers.ValidationError(errors)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -226,7 +268,7 @@ class UserSerializer(serializers.ModelSerializer):
                     pk=instance_id,
                 )
 
-                _check_username_available(
+                _check_account_available(
                     validated_data,
                     instance_id=instance_id,
                 )
@@ -234,7 +276,7 @@ class UserSerializer(serializers.ModelSerializer):
                 return super().update(locked, validated_data)
 
         except IntegrityError:
-            _check_username_available(
+            _check_account_available(
                 validated_data,
                 instance_id=instance_id,
             )
@@ -293,7 +335,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         try:
             with transaction.atomic():
-                _check_username_available(validated_data)
+                _check_account_available(validated_data)
 
                 return CustomUser.objects.create_user(
                     role=CustomUser.Role.USER,
@@ -301,7 +343,7 @@ class RegisterSerializer(serializers.ModelSerializer):
                 )
 
         except IntegrityError:
-            _check_username_available(validated_data)
+            _check_account_available(validated_data)
             raise
 
 
@@ -514,30 +556,73 @@ class TeamWriteSerializer(serializers.ModelSerializer):
         return attrs
 
     @staticmethod
-    def _raise_slug_conflict(slug, *, instance_id=None):
-        existing = Team.objects.filter(slug=slug)
+    def _attempted_values(source, validated_data):
+        """Unique values this write would store, falling back to the row."""
+        return {
+            "slug": validated_data.get("slug", source.slug),
+            "local_name": validated_data.get(
+                "local_name",
+                source.local_name,
+            ),
+            "team_name": validated_data.get(
+                "team_name",
+                source.team_name,
+            ),
+        }
+
+    @staticmethod
+    def _raise_conflicts(
+        *,
+        slug,
+        local_name,
+        team_name,
+        instance_id=None,
+    ):
+        """Report unique team values another request has already stored.
+
+        Covers the slug and the ``unique_team_identity`` constraint on the
+        local name / team name pair.
+        """
+        existing = Team.objects.all()
 
         if instance_id is not None:
             existing = existing.exclude(pk=instance_id)
 
-        if existing.exists():
-            raise serializers.ValidationError({
-                "slug": ["A team with this slug already exists."],
-            })
+        errors = {}
+
+        if existing.filter(slug=slug).exists():
+            errors["slug"] = ["A team with this slug already exists."]
+
+        if existing.filter(
+            local_name=local_name,
+            team_name=team_name,
+        ).exists():
+            errors["non_field_errors"] = [
+                "The fields local_name, team_name must make a unique set.",
+            ]
+
+        if errors:
+            raise serializers.ValidationError(errors)
 
     def create(self, validated_data):
+        # A blank, unsaved Team supplies the model defaults for any value
+        # the payload omits.
+        attempted = self._attempted_values(Team(), validated_data)
+
         try:
             with transaction.atomic():
+                self._raise_conflicts(**attempted)
+
                 return super().create(validated_data)
 
         except IntegrityError:
             # Inspect conflicts only after the failed write has rolled back.
-            self._raise_slug_conflict(validated_data["slug"])
+            self._raise_conflicts(**attempted)
             raise
 
     def update(self, instance, validated_data):
         instance_id = instance.pk
-        attempted_slug = validated_data.get("slug", instance.slug)
+        attempted = self._attempted_values(instance, validated_data)
 
         try:
             with transaction.atomic():
@@ -545,14 +630,18 @@ class TeamWriteSerializer(serializers.ModelSerializer):
                     pk=instance_id,
                 )
 
-                attempted_slug = validated_data.get("slug", locked.slug)
+                attempted = self._attempted_values(locked, validated_data)
+                self._raise_conflicts(
+                    **attempted,
+                    instance_id=instance_id,
+                )
 
                 return super().update(locked, validated_data)
 
         except IntegrityError:
             # Rollback also preserves manager appointment changes.
-            self._raise_slug_conflict(
-                attempted_slug,
+            self._raise_conflicts(
+                **attempted,
                 instance_id=instance_id,
             )
             raise
@@ -614,6 +703,9 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
         write_only=True,
         required=False,
         min_value=1,
+        # Same ceiling as the login lookup and the integer column, so an
+        # out-of-range ID is a field error rather than a database overflow.
+        max_value=MAX_LEGACY_MANAGER_ID,
     )
     role = EnumNameField(
         CustomUser.Role,
@@ -700,7 +792,10 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
 
         try:
             with transaction.atomic():
-                _check_username_available(data)
+                _check_account_available(
+                    data,
+                    legacy_manager_id=legacy_manager_id,
+                )
 
                 user = CustomUser.objects.create_user(
                     password=password,
@@ -718,7 +813,12 @@ class AdminUserCreateSerializer(serializers.ModelSerializer):
                 return user
 
         except IntegrityError:
-            _check_username_available(data)
+            # The account and manager profile share this transaction, so a
+            # lost race has already rolled back both before it is inspected.
+            _check_account_available(
+                data,
+                legacy_manager_id=legacy_manager_id,
+            )
             raise
 
 
