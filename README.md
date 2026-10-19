@@ -97,38 +97,71 @@ Further documentation:
 
 ## Dependencies
 
-Backend dependencies are pinned in `requirements.txt`:
+### Backend
+
+The following direct Python dependencies are pinned in `requirements.txt`.
+Install them with `python -m pip install -r requirements.txt` inside the
+activated virtual environment.
 
 | Package | Version | Purpose |
 | --- | --- | --- |
 | asgiref | 3.9.1 | ASGI utilities used by Django |
-| Django | 5.2.18 | Web framework, ORM, migrations, security middleware |
-| djangorestframework | 3.17.2 | API views, serializers, permissions, throttling |
-| djangorestframework-simplejwt | 5.5.1 | JWT access/refresh tokens and refresh-token blacklist |
-| django-cors-headers | 4.9.0 | Credentialed development-origin handling |
-| gunicorn | 23.0.0 | Production WSGI server |
+| certifi | 2026.7.22 | CA certificates for verified HTTPS weather-provider requests |
+| Django | 5.2.18 | Web framework, authentication, ORM, migrations and security middleware |
+| django-cors-headers | 4.9.0 | Credentialed frontend-origin handling |
+| djangorestframework | 3.17.2 | API views, serializers, permissions and throttling |
+| djangorestframework-simplejwt | 5.5.1 | JWT access and refresh tokens, rotation and blacklisting |
+| gunicorn | 23.0.0 | WSGI server for the optional container setup |
 | PyJWT | 2.15.1 | JWT encoding and verification |
 | sqlparse | 0.6.0 | SQL parsing used by Django |
-| coverage | 7.10.6 | Backend line and branch coverage |
+| coverage | 7.10.6 | Backend line and branch coverage measurement |
 
-Additional dependencies are resolved by pip when installing this file.
+The weather integration uses `certifi` with Python's standard-library
+`ssl.create_default_context()` to verify the provider's HTTPS certificate.
+Certificate verification remains enabled.
 
-Frontend direct dependencies are declared in `frontend/package.json`.
-Exact resolved versions are recorded in `frontend/package-lock.json`;
-use `npm ci` to install them.
+Other transitive Python dependencies are resolved by pip from these
+packages' dependency requirements.
 
-| Package | Declared version | Purpose |
-| --- | --- | --- |
-| React / React DOM | ^19.1.1 | Component UI |
-| React Router DOM | ^7.9.1 | Public, manager, and administrator routes |
-| Axios | ^1.12.2 | AJAX, cookies, CSRF, token refresh |
-| React Icons | ^5.0.1 | Interface icons |
-| Vite | ^7.1.6 | Development and production build |
-| Playwright | ^1.61.1 | Browser acceptance tests |
-| ESLint | ^9.35.0 | Static analysis and React hooks checks |
+### Frontend
 
-The frontend security update resolved Axios to 1.20.0 and React Router
-DOM/React Router to 7.18.4 without changing the declared version ranges.
+The following tables list all direct dependencies declared in
+`frontend/package.json`.
+
+"Declared range" is the version requirement in `package.json`.
+"Locked version" is the resolved version in `frontend/package-lock.json`.
+
+Run `npm ci` from the `frontend` directory to install the locked dependency
+tree. Transitive dependency versions are also recorded in that lockfile.
+
+Runtime dependencies:
+
+| Package | Declared range | Locked version | Purpose |
+| --- | --- | --- | --- |
+| axios | ^1.12.2 | 1.20.0 | AJAX requests, cookies, CSRF headers and token refresh |
+| react | ^19.1.1 | 19.2.7 | Component-based user interface |
+| react-dom | ^19.1.1 | 19.2.7 | React rendering in the browser |
+| react-icons | ^5.0.1 | 5.7.0 | Interface icons |
+| react-router-dom | ^7.9.1 | 7.18.4 | Public, manager and administrator routing |
+
+Development and verification dependencies:
+
+| Package | Declared range | Locked version | Purpose |
+| --- | --- | --- | --- |
+| @eslint/js | ^9.35.0 | 9.39.5 | ESLint JavaScript configurations |
+| @playwright/test | ^1.61.1 | 1.61.1 | Browser regression tests |
+| @types/react | ^19.1.13 | 19.2.17 | React type definitions for development tooling |
+| @types/react-dom | ^19.1.9 | 19.2.3 | React DOM type definitions for development tooling |
+| @vitejs/plugin-react | ^5.0.2 | 5.2.0 | React integration with Vite |
+| eslint | ^9.35.0 | 9.39.5 | JavaScript and JSX static analysis |
+| eslint-plugin-react-hooks | ^5.2.0 | 5.2.0 | React Hooks lint rules |
+| eslint-plugin-react-refresh | ^0.4.20 | 0.4.26 | React Refresh lint rules |
+| globals | ^16.4.0 | 16.5.0 | Environment global definitions for ESLint |
+| vite | ^7.1.6 | 7.3.6 | Development server and production build |
+
+When dependencies change, update these tables from the dependency
+manifests and lockfile rather than from the versions installed on one
+developer's machine.
 
 ## Local setup
 
