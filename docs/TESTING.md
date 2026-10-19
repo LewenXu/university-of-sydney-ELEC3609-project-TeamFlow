@@ -546,3 +546,29 @@ Verification:
 - Targeted Google Chrome tests: 2 passed.
 - Complete Chromium/Firefox suite: 28 passed.
 - Complete Google Chrome suite: 14 passed.
+
+## Weather retry test verification
+
+Replaced request-count-based weather failure simulation with an explicit
+outage state. Initial requests remain unsuccessful until the test
+deliberately enables recovery.
+
+The test verifies:
+- The initial unavailable state.
+- Another HTTP request when retrying during a continuing outage.
+- A usable retry button after another failure.
+- Successful weather rendering after recovery.
+- No main-frame navigation during retries.
+
+Application code and React StrictMode were unchanged.
+
+Verification:
+- Frontend lint passed.
+- Frontend production build passed.
+- Targeted Chromium/Firefox tests, repeated five times per browser:
+  10 passed.
+- Targeted Google Chrome tests, repeated five times: 5 passed.
+- Complete Chromium/Firefox suite: 30 passed.
+- Complete Google Chrome suite: 15 passed.
+- All browser verification used --retries=0.
+- Spawned test services stopped successfully.
