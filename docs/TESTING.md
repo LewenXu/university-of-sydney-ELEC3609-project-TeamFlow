@@ -2,7 +2,104 @@
 
 ## Latest Recorded Verification
 
+This document distinguishes executed verification results from commands,
+historical records and checks still required before release.
+
+Backend and browser verification were performed on different revisions.
+Their successful results must not be presented as one combined release
+verification.
+
+### Backend Verification
+
+Backend implementation revision: `04220d7`.
+
+The backend source in documentation revision `a964a75` was unchanged
+from that implementation. The later commit updated README documentation.
+
+Recorded results:
+
+- Django system checks passed.
+- Migration drift checks detected no changes.
+- Default Django test discovery found 269 tests.
+- Backend result: 269/269 passed.
+- Combined application line/branch coverage was 99%.
+- The measured source contained 1722 statements and 390 branches.
+- One statement and one partial branch remained uncovered.
+- Coverage included `core` and `administration_panel`.
+- Test files and migration source were excluded from the coverage
+  denominator.
+- The 85% coverage gate passed.
+- `pip check` reported no broken requirements.
+
+The suite includes regression tests for:
+
+- Legacy manager IDs outside the supported range.
+- Email conflicts during registration, administrator account creation
+  and supporter profile updates.
+- Legacy manager ID conflicts during manager creation.
+- Team slug and local-name/team-name conflicts.
+- Transaction rollback and preservation of relevant state after rejected
+  requests.
+
+### Frontend and Browser Verification
+
+The corrected weather retry test and its verification record are in
+revision `7ed3b01`.
+
+Recorded results:
+
+- Frontend ESLint passed.
+- Frontend production build passed.
+
+| Verification scope | Result |
+| --- | --- |
+| Targeted weather retry test: Chromium, five repetitions | 5/5 passed |
+| Targeted weather retry test: Firefox, five repetitions | 5/5 passed |
+| Targeted weather retry test: Google Chrome, five repetitions | 5/5 passed |
+| Complete Chromium suite | 15/15 passed |
+| Complete Firefox suite | 15/15 passed |
+| Complete Google Chrome suite | 15/15 passed |
+
+The default complete browser run therefore passed 30 tests across
+Chromium and Firefox. The separate installed Google Chrome run passed
+15 tests.
+
+All these browser verification runs used `--retries=0`.
+The spawned browser-test services stopped successfully.
+
+The supplied logs did not capture browser binary versions.
+Historical browser version numbers must not be attributed to these runs.
+
+### Interpretation and Release Scope
+
+Results below this summary retain their original historical scope.
+For example, 249 passing backend tests describes the earlier business-ID
+validation baseline, not the latest 269-test suite.
+
+Before release, assemble the intended changes in one revision and verify
+that revision. Separate successful branch records do not establish that
+an untested combined revision has passed.
+
+Production checks, Docker execution and dependency vulnerability scans
+were not rerun as part of the latest checks summarized above. Historical
+results for those checks retain their original dates and scope.
+
+Coverage and passing tests describe the executed scenarios and measured
+source scope. They do not prove that every possible input is handled,
+that no security defects remain, or that a particular grade is guaranteed.
+
+A separate audit identified a spreadsheet formula-injection risk in
+administrator audit CSV exports. The passing tests listed here do not
+establish that this risk has been fixed. CSV output handling and its
+regression tests require separate verification.
+
+## Historical Dependency-Upgrade Verification — 2026-10-15
+
 Dependency-upgrade verification was completed on 2026-10-15.
+
+The results in this section are historical. They are superseded by the
+revision-scoped results in the latest verification summary where the
+same component has subsequently been checked.
 
 ### Backend
 
@@ -21,7 +118,8 @@ Other fixed dependencies are listed in
 Recorded results:
 
 - `pip check`: no broken requirements.
-- `pip-audit -r requirements.txt`: no known vulnerabilities found.
+- `pip-audit -r requirements.txt`: no known vulnerabilities found at
+  the time of that scan.
 - Django system checks: passed.
 - Migration drift check: no changes detected.
 - Default Django test discovery: 148 tests.
@@ -37,8 +135,8 @@ Recorded results:
 The frontend dependency upgrade was verified on 2026-10-15:
 
 - `npm ci`: passed.
-- `npm audit`: zero known vulnerabilities.
-- `npm audit --omit=dev`: zero known vulnerabilities.
+- `npm audit`: zero known vulnerabilities at scan time.
+- `npm audit --omit=dev`: zero known vulnerabilities at scan time.
 - ESLint: passed.
 - Production build: passed.
 
@@ -62,7 +160,7 @@ Passing tests and coverage support the executed scenarios and stated
 source scope. They do not prove correctness for every possible system
 state, measure SRS compliance, or guarantee a grade.
 
-## Historical Verification
+## Historical Discovery and Browser Verification
 
 On 2026-10-14, after repairing test discovery and before the later
 development-launcher and dependency changes:
@@ -80,13 +178,13 @@ Historical browser verification on 2026-10-08 recorded:
 - Firefox: 8/8 passed.
 - Chrome version: 154.0.8037.98.
 
-Historical frontend lint/build, production-configuration, and manual
+Historical frontend lint/build, production-configuration and manual
 database-migration results must be read with their original dates
 and scope.
 
-Production checks, Docker execution, and the historical manual
+Production checks, Docker execution and the historical manual
 application-database upgrade were not rerun as part of the
-2026-10-15 verification described above.
+2026-10-15 dependency verification.
 
 The 2026-10-15 backend suite did rerun automated migration tests using
 disposable test databases.
@@ -130,6 +228,10 @@ source is excluded from the coverage denominator.
 Concurrency tests use temporary file databases. The backend suite does
 not load its fixtures into the application database.
 
+The latest recorded suite contains 269 backend tests. Future changes may
+alter the count; record the number actually discovered and executed
+rather than changing historical results to match a new total.
+
 ### Backend Test Matrix
 
 The suite covers:
@@ -149,28 +251,39 @@ The suite covers:
 - Audit evidence after privileged mutations.
 - Published announcement visibility.
 - Open-Meteo success, fresh-cache reuse, malformed-data rejection,
-  stale-cache fallback, and safe failure without cached data.
+  stale-cache fallback and safe failure without cached data.
 - Cookie JWT and CSRF enforcement.
 - Token rotation and refresh-token blacklisting.
 - Login lockout and shared throttle configuration.
-- Administrator create, update, delete, filtering, self-protection,
+- Administrator create, update, delete, filtering, self-protection
   and audit paths.
-- Archived-team, released-player, and unassigned-manager edge cases.
-- All 28 Assignment 1 FRs through success, rejection, and
-  unchanged-state assertions.
-- Fixed reference rows, foreign keys, integer domains, SQL ranges,
+- Archived-team, released-player and unassigned-manager edge cases.
+- Acceptance scenarios mapped to the team's 28 Assignment 1 functional
+  requirements, including success, rejection and unchanged-state checks.
+- Fixed reference rows, foreign keys, integer domains, SQL ranges
   and appointment-pair constraints.
 - Logout revocation of access and rotated refresh tokens,
-  independent sessions, and account deactivation.
+  independent sessions and account deactivation.
 - Complete rosters including released players, unassigned-only
-  team claims, and idempotent favourites.
+  team claims and idempotent favourites.
 - Atomic manager replacement and rollback following failed
   player/slot cleanup.
 - Historical-schema upgrades in disposable subprocess databases,
-  invalid-data refusal, reverse/reapply behaviour, and reference-data
+  invalid-data refusal, reverse/reapply behaviour and reference-data
   restoration after flush.
 - Simultaneous SQLite writes for competing appointments,
-  slot conflicts, and refresh/logout races.
+  slot conflicts and refresh/logout races.
+- Shared weather-refresh leases, expiry, ownership checks,
+  failure cooldown and independent-process cache coordination.
+- Strict login credential validation.
+- Username normalization and uniqueness conflicts.
+- Non-object request-body rejection at action endpoints.
+- Business ID type, range and conversion boundaries.
+- Legacy manager ID range validation.
+- Email, legacy manager ID and team identity save-time conflicts.
+
+The existence of a test category does not establish exhaustive coverage
+of every possible scenario within that category.
 
 ## Frontend Checks
 
@@ -189,6 +302,8 @@ The Vite build checks production compilation. ESLint checks configured
 JavaScript and React rules, including hooks and unused values.
 
 Dependency scans do not replace application security tests.
+Scan results must be recorded with the date and dependency revision
+actually checked.
 
 ## Browser Acceptance Tests
 
@@ -209,23 +324,29 @@ configuration.
 From the repository root with the virtual environment activated:
 
 ```bash
-python scripts/run_e2e.py
+python scripts/run_e2e.py --retries=0
 ```
 
-The default configuration runs eight flows in each browser:
-16 tests in total.
+At the latest verified browser revision, the default configuration runs
+15 tests in Chromium and 15 in Firefox: 30 tests in total.
+
+The explicit `--retries=0` option prevents automatic retries from
+concealing an initial failure.
 
 ### Google Chrome
 
-Assignment 2 identifies desktop Google Chrome as the primary assessment
-browser. With Chrome installed, run from the repository root:
+With desktop Google Chrome installed, run from the repository root:
 
 ```bash
-python scripts/run_e2e.py --config=playwright.chrome.config.js
+python scripts/run_e2e.py --retries=0 --config=playwright.chrome.config.js
 ```
 
-This configuration runs the same eight flows using the installed
-Google Chrome executable.
+At the latest verified browser revision, this configuration runs the
+same 15 tests using the installed Google Chrome executable.
+
+Run the default and Chrome commands separately when collecting complete
+results, so a failure in one command does not prevent the other browser
+configuration from being checked.
 
 Chrome results are written to:
 
@@ -233,6 +354,28 @@ Chrome results are written to:
 - `frontend/test-results-chrome/`
 
 The separate directories preserve the default browser-run results.
+
+### Repeated Weather Retry Verification
+
+From the repository root:
+
+```bash
+python scripts/run_e2e.py platform.spec.js --grep "weather failure can be retried" --repeat-each=5 --retries=0
+```
+
+This runs the selected test five times in Chromium and five times in
+Firefox: 10 executions.
+
+Run the installed Chrome configuration separately:
+
+```bash
+python scripts/run_e2e.py platform.spec.js --grep "weather failure can be retried" --repeat-each=5 --retries=0 --config=playwright.chrome.config.js
+```
+
+This runs the selected test five times in Google Chrome.
+
+Repeated passes provide evidence for those executions; they do not prove
+that a test can never fail.
 
 ### Isolation and Cleanup
 
@@ -262,22 +405,35 @@ development default is `http://127.0.0.1:8000`.
 
 ### Browser Flow Matrix
 
-Each browser runs these eight flows:
+At the latest verified browser revision, each browser runs these
+15 test cases:
 
-1. Public team discovery and weather availability.
-2. Legacy manager authentication and roster access.
-3. Independent administrator login and control-centre access.
-4. Visible API failure and retry.
-5. Keyboard-accessible announcement modal and administrator CRUD.
-6. Supporter registration, profile editing, archived favourites,
-   and logout.
-7. Manager claims, complete rosters, empty-slot selection,
-   and appointment expiry.
-8. Account viewing/editing/activation and team
-   creation/editing/assignment/replacement/withdrawal.
+1. Supporter logout recovery after a network failure.
+2. Supporter logout recovery after a server failure.
+3. Administrator logout recovery after a network failure.
+4. Administrator logout recovery after a server failure.
+5. Public team discovery and weather presentation.
+6. Legacy manager authentication and roster access.
+7. Independent administrator login and control-centre access.
+8. Homepage API failure feedback and retry.
+9. Weather failure, continued failure and recovery without reloading
+   the homepage.
+10. Keyboard-accessible announcement modal and administrator CRUD.
+11. Manager roster recovery after a server failure.
+12. Manager roster recovery after a network failure.
+13. Supporter registration, profile editing, archived favourites
+    and logout.
+14. Manager claims, complete rosters, empty-slot selection
+    and appointment expiry.
+15. Account viewing/editing/activation and team
+    creation/editing/assignment/replacement/withdrawal.
 
-Failure screenshots, traces, and HTML reports are generated under
+Failure screenshots, traces and HTML reports are generated under
 ignored frontend result directories.
+
+Browser test totals describe test cases executed per configured project.
+They are not counts of SRS requirements or independently assessed
+application features.
 
 ## Backend Dependency Audit
 
@@ -305,6 +461,9 @@ The audit resolves dependencies from `requirements.txt` and checks
 available advisory records. It does not constitute a source-code
 security audit or prove the absence of unknown vulnerabilities.
 
+Historical clean audit results must not be described as a fresh scan
+of a later dependency revision.
+
 ## Manual Release Checklist
 
 The following checklist describes checks to perform. Its presence does
@@ -312,47 +471,50 @@ not mean every item was rerun in the latest recorded verification.
 
 1. Register a new supporter and refresh the browser; the session
    should survive.
-2. Search for `Eels`, add the team to favourites, and confirm it
+2. Search for `Eels`, add the team to favourites and confirm it
    appears on `/dashboard`.
 3. Log in as manager `12345`; return an occupied slot to the waiting
    list and assign an ACTIVE waiting player to the empty slot.
 4. Confirm occupied-slot replacement is rejected without changing
    the existing lineup.
 5. Remove a slot assignment and confirm the player still exists.
-6. Log in at `/control/login`, change a team status, and inspect
+6. Log in at `/control/login`, change a team status and inspect
    `/control/audit`.
 7. Publish an announcement and confirm public homepage visibility.
 8. Open XML and SOAP endpoints and check their content types.
 9. Verify the combined development launcher starts both services,
-   detects occupied ports, and cleans up after Ctrl+C.
+   detects occupied ports and cleans up after Ctrl+C.
 10. Run `python manage.py check --deploy` with explicit production
     environment settings if validating that configuration.
+11. Inspect exported audit CSV data, including formula-like user input,
+    before claiming spreadsheet-export safety.
 
 Use [SRS_IMPLEMENTATION.md](SRS_IMPLEMENTATION.md) to map the
 28 requirements, including rejection behaviour.
 
-The submitted video, report, technical interview, and genuine
+The submitted video, report, technical interview and genuine
 repository collaboration evidence must also satisfy the course
 instructions.
 
-## Login Input Validation Verification — 2026-10-15
+## Historical Login Input Validation Verification — 2026-10-15
 
-Both login endpoints now validate credential types and lengths before
+Both login endpoints validate credential types and lengths before
 authentication. Username lookup follows Django's normalization rules.
+
+Recorded results for this stage:
 
 - Added 12 login boundary regression tests; all passed.
 - Full backend suite: 160/160 passed.
 - Scoped line/branch coverage: 100%, covering 1546 statements and
-  340 branches in core and administration_panel, excluding tests
+  340 branches in `core` and `administration_panel`, excluding tests
   and migration source.
 - Chromium 8/8, Firefox 8/8, Google Chrome 8/8 passed.
 - Browser-test services stopped successfully after both runs.
 
-This verification covers login input validation. Logout failure feedback
-is verified in the following section. Weather API resilience remains
-a separate pending change.
+This historical stage covered login input validation. Logout failure
+feedback and later weather changes were verified separately.
 
-## Logout failure feedback verification — 2026-10-15
+## Historical Logout Failure Feedback Verification — 2026-10-15
 
 Logout failure and retry behaviour was verified for supporter and
 administrator accounts.
@@ -363,19 +525,19 @@ administrator accounts.
 - Reloading after successful logout preserves the signed-out state.
 - Frontend lint and production build passed.
 - Targeted logout tests: 8/8 passed across Chromium and Firefox.
-- Full browser regression: Chromium 12/12, Firefox 12/12,
+- Full browser regression: Chromium 12/12, Firefox 12/12
   and installed Google Chrome 12/12 passed.
 - Both full browser runs stopped their spawned services.
 
 The targeted logout tests are included in the full regression totals.
 Backend unit tests were not rerun as part of this frontend change.
 
-## Weather response validation verification — 2026-10-15
+## Historical Weather Response Validation Verification — 2026-10-15
 
 Weather provider responses are validated before being cached.
 
 - Invalid response structures, numeric values, timestamps and display
-  units are rejected through ExternalWeatherError.
+  units are rejected through `ExternalWeatherError`.
 - Malformed JSON and invalid UTF-8 are handled safely.
 - Invalid provider responses do not overwrite an existing valid snapshot.
 - Expired snapshots remain available as explicitly stale fallback data.
@@ -390,10 +552,9 @@ Weather provider responses are validated before being cached.
   Chrome 12/12 passed.
 - Spawned browser-test services stopped successfully.
 
-Concurrent weather cache refresh coordination is verified in the
-following section.
+Concurrent weather cache refresh coordination was verified separately.
 
-## Weather cache concurrency verification — 2026-10-15
+## Historical Weather Cache Concurrency Verification — 2026-10-15
 
 Weather cache refreshes use a shared database lease with expiring ownership.
 
@@ -411,7 +572,7 @@ Weather cache refreshes use a shared database lease with expiring ownership.
 - Combined application line/branch coverage: 100%, covering 1628
   statements and 366 branches, excluding tests and migrations.
 - Django system and migration consistency checks passed.
-- Migration core.0004_external_api applied successfully.
+- Migration `core.0004_external_api` applied successfully.
 - Browser regression: Chromium 12/12, Firefox 12/12 and Google
   Chrome 12/12 passed.
 - Spawned browser-test services stopped successfully.
@@ -420,7 +581,7 @@ Lease expiry allows recovery from an abandoned refresh. If an original
 worker continues beyond its lease, provider requests may overlap;
 expired ownership prevents its result from overwriting newer data.
 
-## Team slug validation verification — 2026-10-15
+## Historical Team Slug Validation Verification — 2026-10-15
 
 Duplicate explicit team slugs return a field-level HTTP 400 response.
 
@@ -444,7 +605,7 @@ Duplicate explicit team slugs return a field-level HTTP 400 response.
 The new slug scenarios are covered by backend tests. The existing browser
 suite verifies regression behaviour and does not add dedicated slug cases.
 
-## Username normalization verification — 2026-10-15
+## Historical Username Normalization Verification — 2026-10-15
 
 Registration, supporter profile updates and administrator account
 creation share the same username normalization and validation rules.
@@ -474,7 +635,7 @@ Post-validation collision tests simulate competing writes deterministically.
 They are not multi-process concurrency tests. Dedicated normalization
 scenarios are covered by backend tests.
 
-## Request body structure verification — 2026-10-15
+## Historical Request Body Structure Verification — 2026-10-15
 
 Logout, token refresh, manager assignment, lineup allocation and
 administrator assignment endpoints validate the top-level request body.
@@ -497,29 +658,36 @@ administrator assignment endpoints validate the top-level request body.
 - Spawned browser-test services stopped successfully.
 
 Dedicated malformed-body scenarios are covered by backend tests.
-This change validates top-level structure; ID parsing is addressed separately.
+This stage validated top-level structure; ID parsing was addressed
+separately.
 
-## Business ID validation
+## Historical Business ID Validation — 249-Test Baseline
+
+This section records the earlier business-ID validation stage associated
+with revision `0f604ce`. The 249-test result below was valid for that
+stage. It is superseded by the 269-test backend record in the latest
+verification summary.
 
 Added shared positive-integer validation for manager team assignment,
-administrator manager assignment, manager lineup selection, and the
+administrator manager assignment, manager lineup selection and the
 administrator player-directory team filter.
 
 The validator rejects booleans, floats, null values, containers,
-non-ASCII digits, non-positive values, excessively long numeric strings,
+non-ASCII digits, non-positive values, excessively long numeric strings
 and values outside the supported database ID range. Lineup slot numbers
 are restricted to 1–5.
 
-Empty team filters remain optional. Invalid non-empty team filters now
-return HTTP 400. Valid IDs for missing resources preserve each endpoint's
+Empty team filters remain optional. Invalid non-empty team filters return
+HTTP 400. Valid IDs for missing resources preserve each endpoint's
 existing response behaviour.
 
 Regression tests cover invalid inputs, valid integer and string IDs,
 appointment replacement, withdrawal without a team ID, lineup selection,
-cross-team player rejection, permissions, and unchanged database state
+cross-team player rejection, permissions and unchanged database state
 after rejected requests.
 
-Verification:
+Recorded results for this stage:
+
 - All 249 backend tests passed.
 - The 85% coverage gate passed.
 - Django system checks passed.
@@ -527,22 +695,97 @@ Verification:
 - Chromium and Firefox browser checks: 24 passed.
 - Google Chrome browser checks: 12 passed.
 
-## Manager roster retry
+## Historical Manager Roster Retry Verification
+
+This section records the earlier roster-retry verification stage.
+Its browser totals precede the later weather retry test correction.
+See the latest verification summary for the newer browser results.
 
 Fixed the roster error-page retry callback so that React click events
-are not passed to Axios as an AbortSignal.
+are not passed to Axios as an `AbortSignal`.
 
-Initial page loading retains AbortController cancellation.
+Initial page loading retains `AbortController` cancellation.
 
 Added browser regression tests for HTTP 503 and network failures.
 Each scenario verifies the initial error state, another request during
-a continuing outage, and successful roster recovery after the outage
+a continuing outage and successful roster recovery after the outage
 ends. Successful recovery displays the roster and removes the retry UI.
 
-Verification:
+Recorded results for this stage:
+
 - Frontend lint passed.
 - Frontend production build passed.
 - Targeted Chromium/Firefox tests: 4 passed.
 - Targeted Google Chrome tests: 2 passed.
 - Complete Chromium/Firefox suite: 28 passed.
 - Complete Google Chrome suite: 14 passed.
+
+## Save-Time Conflict Verification
+
+Implementation revision: `04220d7`.
+
+Regression tests:
+[Save-time conflict tests](../backend/core/test/test_save_time_conflicts.py).
+
+The verification covers:
+
+- Legacy manager IDs above the supported maximum return field-level
+  HTTP 400 responses.
+- Email conflicts during registration, administrator account creation
+  and profile updates return controlled validation errors.
+- Legacy manager ID conflicts during manager creation return controlled
+  validation errors.
+- Team local-name/team-name conflicts are handled separately from slug
+  conflicts.
+- Rejected requests preserve relevant account, team, appointment,
+  session and audit state in the scenarios tested.
+- Failed manager creation does not leave an orphan account.
+- Unrelated database errors are not mislabeled as known uniqueness
+  conflicts.
+
+Conflict scenarios deterministically insert competing records between
+validation and saving. Some tests bypass the initial recheck to exercise
+real SQL uniqueness failures and post-rollback handling.
+
+These are deterministic conflict tests, not multi-process load tests.
+
+Recorded backend verification:
+
+- All 269 backend tests passed.
+- Combined application line/branch coverage: 99%.
+- Measured source: 1722 statements and 390 branches.
+- The 85% coverage gate passed.
+- Django system checks passed.
+- No migration changes were detected.
+
+Coverage excludes test files and migration source.
+
+## Weather Retry Test Verification
+
+Verified browser revision: `7ed3b01`.
+
+Replaced request-count-based weather failure simulation with an explicit
+outage state. Initial requests remain unsuccessful until the test
+deliberately enables recovery.
+
+The test verifies:
+
+- The initial unavailable state.
+- Another HTTP request when retrying during a continuing outage.
+- A usable retry button after another failure.
+- Successful weather rendering after recovery.
+- No main-frame navigation during retries.
+
+Application code and React StrictMode were unchanged by this test fix.
+
+Recorded verification:
+
+- Frontend lint passed.
+- Frontend production build passed.
+- Targeted Chromium/Firefox tests, repeated five times per browser:
+  10 passed.
+- Targeted Google Chrome tests, repeated five times: 5 passed.
+- Complete Chromium/Firefox suite: 30 passed.
+- Complete Google Chrome suite: 15 passed.
+- All browser verification used `--retries=0`.
+- Spawned test services stopped successfully.
