@@ -356,6 +356,49 @@ class AdministrationCrudAndPermissionTests(TestCase):
         self.assertEqual(deleted.status_code, 204)
         self.assertEqual(missing_delete.status_code, 404)
 
+    def test_player_editor_updates_all_fields_and_clears_optional_fields(self):
+        self.authenticate()
+        url = f"/api/admin/players/{self.player.id}/"
+        response = self.client.patch(url, {
+            "first_name": "Edited", "last_name": "Name", "position": "Forward",
+            "jersey_number": 99, "team": self.open_team.id, "status": "ACTIVE",
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.player.refresh_from_db()
+        self.assertEqual(str(self.player), "Edited Name")
+        self.assertEqual(self.player.position_id, Player.Position.FORWARD)
+        self.assertEqual(self.player.jersey_number, 99)
+        self.assertEqual(self.player.team_id, self.open_team.id)
+        self.assertFalse(ActiveSlot.objects.filter(player=self.player).exists())
+        self.assertTrue(AuditLog.objects.filter(
+            action="ADMIN_PLAYER_UPDATE", entity_id=str(self.player.id), actor=self.admin,
+        ).exists())
+        cleared = self.client.patch(url, {
+            "team": None, "jersey_number": None, "status": "INJURED",
+        }, format="json")
+        self.assertEqual(cleared.status_code, 200)
+        self.player.refresh_from_db()
+        self.assertIsNone(self.player.team_id)
+        self.assertIsNone(self.player.jersey_number)
+        self.assertEqual(self.player.status_id, Player.Status.INJURED)
+
+    def test_player_editor_rejects_invalid_fields_without_mutation(self):
+        self.authenticate()
+        url = f"/api/admin/players/{self.player.id}/"
+        for invalid in [
+            {"first_name": "   "}, {"last_name": ""}, {"first_name": "x" * 81},
+            {"jersey_number": 0}, {"jersey_number": 100}, {"jersey_number": 1.5},
+            {"position": "Invalid"}, {"status": "Invalid"}, {"team": 999999},
+        ]:
+            with self.subTest(invalid=invalid):
+                response = self.client.patch(url, invalid, format="json")
+                self.assertEqual(response.status_code, 400)
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.first_name, "Penny")
+        self.assertEqual(self.player.jersey_number, 9)
+        self.assertTrue(ActiveSlot.objects.filter(player=self.player).exists())
+        self.assertFalse(AuditLog.objects.filter(action="ADMIN_PLAYER_UPDATE").exists())
+
     def test_announcement_status_filter_publish_create_patch_delete_and_404(self):
         self.authenticate()
         drafts = self.client.get("/api/admin/announcements/?status=DRAFT")
@@ -393,6 +436,52 @@ class AdministrationCrudAndPermissionTests(TestCase):
         missing_delete = self.client.delete("/api/admin/announcements/999999/")
         self.assertEqual(deleted.status_code, 204)
         self.assertEqual(missing_delete.status_code, 404)
+
+    def test_announcement_editor_updates_content_and_preserves_publication_metadata(self):
+        self.authenticate()
+        published_at = self.published.published_at
+        response = self.client.patch(
+            f"/api/admin/announcements/{self.published.id}/",
+            {"title": "Edited headline", "body": "Edited message\nSecond line", "status": "PUBLISHED"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.published.refresh_from_db()
+        self.assertEqual(self.published.title, "Edited headline")
+        self.assertEqual(self.published.body, "Edited message\nSecond line")
+        self.assertEqual(self.published.author_id, self.admin.id)
+        self.assertEqual(self.published.published_at, published_at)
+        self.assertTrue(AuditLog.objects.filter(
+            action="ADMIN_ANNOUNCEMENT_UPDATE", entity_id=str(self.published.id), actor=self.admin,
+        ).exists())
+        for state in ["ARCHIVED", "DRAFT", "PUBLISHED"]:
+            with self.subTest(state=state):
+                changed = self.client.patch(
+                    f"/api/admin/announcements/{self.published.id}/",
+                    {"status": state}, format="json",
+                )
+                self.assertEqual(changed.status_code, 200)
+                self.published.refresh_from_db()
+                self.assertEqual(self.published.status, state)
+                self.assertEqual(self.published.published_at, published_at)
+
+    def test_announcement_editor_rejects_invalid_fields_without_mutation(self):
+        self.authenticate()
+        for invalid in [
+            {"title": ""}, {"title": "   "}, {"title": "x" * 161},
+            {"body": ""}, {"body": "   "}, {"status": "INVALID"},
+        ]:
+            with self.subTest(invalid=invalid):
+                response = self.client.patch(
+                    f"/api/admin/announcements/{self.draft.id}/", invalid, format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.title, "Draft bulletin")
+        self.assertEqual(self.draft.body, "Draft body")
+        self.assertEqual(self.draft.status, "DRAFT")
+        self.assertIsNone(self.draft.published_at)
+        self.assertFalse(AuditLog.objects.filter(action="ADMIN_ANNOUNCEMENT_UPDATE").exists())
 
     def test_audit_search_and_action_filters(self):
         self.authenticate()
