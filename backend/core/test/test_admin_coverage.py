@@ -60,7 +60,7 @@ class AdministrationAdditionalOutcomeTests(TestCase):
             CustomUser.objects.filter(pk=user.pk).update(is_active=False)
             raise TokenError("This account is inactive.")
 
-        with patch("administration_panel.views.set_auth_cookies", side_effect=deactivate_during_issuance):
+        with patch("core.api.auth.set_auth_cookies", side_effect=deactivate_during_issuance):
             response = self.client.post(
                 "/api/admin/auth/login/",
                 {"identifier": self.admin.email, "password": self.password}, format="json",
@@ -120,7 +120,7 @@ class AdministrationAdditionalOutcomeTests(TestCase):
 
     def test_concurrent_assignment_integrity_failure_returns_conflict_without_success_audit(self):
         with patch(
-            "administration_panel.views.LeagueService.assign_manager_to_team",
+            "administration_panel.views.managers.LeagueService.assign_manager_to_team",
             side_effect=IntegrityError("Concurrent appointment won the unique team constraint."),
         ):
             response = self.client.post(

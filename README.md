@@ -72,8 +72,15 @@ Thu-13-16-Group09/
 |   |-- manage.py                # Django command entry point
 |   |-- backend/                 # Settings, root routes, WSGI/ASGI
 |   |-- core/                    # Models, services, APIs, XML/SOAP
+|   |   |-- views/               # Auth, public, favourite, manager and system APIs
+|   |   |-- serializers/         # Business-specific validation and representations
+|   |   |-- api/                 # Shared HTTP login/error helpers
+|   |   |-- queries.py          # Shared read queries
+|   |   |-- services.py         # Manager/roster transaction operations
+|   |   |-- audit.py            # Application audit recording
+|   |   |-- template_views.py   # Server-rendered service index
 |   |   `-- test/                # Core backend tests
-|   `-- administration_panel/    # Administrator APIs and tests
+|   `-- administration_panel/    # Administrator APIs by resource and tests
 |-- frontend/
 |   |-- src/pages/public/
 |   |-- src/pages/manager/

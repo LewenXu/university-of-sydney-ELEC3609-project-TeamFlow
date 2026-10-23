@@ -9,7 +9,8 @@ from rest_framework.test import APIClient, APIRequestFactory
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
-from core.auth_utils import audit, authenticate_identifier, client_ip, resolve_login_user, rotate_session_tokens
+from core.audit import audit, client_ip
+from core.auth_utils import authenticate_identifier, resolve_login_user, rotate_session_tokens
 from core.models import AuditLog, CustomUser, ManagerProfile
 
 

@@ -414,7 +414,7 @@ class UsernameNormalizationTests(TestCase):
         before = self.counts()
 
         with patch(
-            "core.serializers.ManagerProfile.objects.create",
+            "core.serializers.users.ManagerProfile.objects.create",
             side_effect=IntegrityError("forced profile failure"),
         ):
             with self.assertRaises(IntegrityError):
@@ -429,7 +429,7 @@ class UsernameNormalizationTests(TestCase):
         before = self.counts()
 
         with patch(
-            "core.serializers.CustomUser.objects.create_user",
+            "core.serializers.users.CustomUser.objects.create_user",
             side_effect=IntegrityError("unrelated write failure"),
         ):
             with self.assertRaises(IntegrityError):

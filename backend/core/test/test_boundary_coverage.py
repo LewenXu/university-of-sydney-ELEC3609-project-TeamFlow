@@ -42,7 +42,7 @@ class ApiFailureBoundaryTests(TestCase):
         self.client = APIClient()
 
     def test_login_token_issuance_failure_returns_forbidden_without_cookies_or_success_audit(self):
-        with patch("core.views.set_auth_cookies", side_effect=TokenError("Account became inactive")):
+        with patch("core.api.auth.set_auth_cookies", side_effect=TokenError("Account became inactive")):
             response = self.client.post("/api/auth/login/", {"identifier": self.supporter.email, "password": "Boundary!phrase-73"}, format="json")
         self.assertEqual(response.status_code, 403)
         self.assertNotIn("access_token", response.cookies)
@@ -77,7 +77,7 @@ class ApiFailureBoundaryTests(TestCase):
     def test_manager_appointment_integrity_race_returns_conflict_and_preserves_existing_appointment(self):
         self.client.force_authenticate(self.manager_user)
         before = self.manager.appointed_at
-        with patch("core.views.LeagueService.assign_manager_to_team", side_effect=IntegrityError("competing appointment")):
+        with patch("core.views.managers.LeagueService.assign_manager_to_team", side_effect=IntegrityError("competing appointment")):
             response = self.client.post("/api/manager/team/", {"action": "assign", "team_id": self.open_team.pk}, format="json")
         self.assertEqual(response.status_code, 409)
         self.manager.refresh_from_db()
@@ -87,7 +87,7 @@ class ApiFailureBoundaryTests(TestCase):
     def test_lineup_integrity_race_returns_conflict_without_deleting_existing_slot(self):
         self.client.force_authenticate(self.manager_user)
         before = list(ActiveSlot.objects.values_list("pk", "team_id", "player_id", "slot_number"))
-        with patch("core.views.LeagueService.assign_active_slot", side_effect=IntegrityError("competing lineup")):
+        with patch("core.views.managers.LeagueService.assign_active_slot", side_effect=IntegrityError("competing lineup")):
             response = self.client.post("/api/manager/lineup/", {"player_id": self.player.pk, "slot_number": 2}, format="json")
         self.assertEqual(response.status_code, 409)
         self.assertEqual(list(ActiveSlot.objects.values_list("pk", "team_id", "player_id", "slot_number")), before)

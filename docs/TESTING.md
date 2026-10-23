@@ -1,6 +1,32 @@
 # Testing and Verification
 
-## Latest Recorded Verification
+## Backend Structure Refactor Verification — 2026-10-23
+
+Verified working tree on branch `fix/fix-django-backend-structure`.
+
+- All 273 backend tests passed after splitting API views and serializers
+  into business-specific packages and extracting shared HTTP, audit,
+  pagination and read-query helpers.
+- Combined application line/branch coverage: 99% (1881 statements and
+  388 branches; one missed statement and one partial branch in
+  `core/services.py`). Tests and migration source were excluded.
+- Django system checks passed; no migration changes were detected.
+- The 19 core and 13 administrator route patterns, endpoint class names
+  and route names were compared with the pre-refactor version and matched.
+- Installed Google Chrome: all 23 browser tests passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+- Chromium and Firefox were not verified in this run because their
+  Playwright browser executables were unavailable on this machine.
+- The existing `/services/` Django template test passed as part of the
+  backend suite. Main application pages continue to use React/JSON.
+
+Only dependency patch/import targets changed in the existing regression
+tests; their behavioural assertions were retained. No frontend source or
+database schema changed. Older verification below describes its stated
+revisions and should not be treated as fresh cross-browser evidence for
+this refactor.
+
+## Historical Verification Before the Backend Structure Refactor
 
 This document distinguishes executed verification results from commands,
 historical records and checks still required before release.

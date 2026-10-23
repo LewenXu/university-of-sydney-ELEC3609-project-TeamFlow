@@ -312,7 +312,7 @@ class AdministrationCrudAndPermissionTests(TestCase):
         )
         self.assertEqual(accepted.status_code, 200)
 
-    @patch("administration_panel.views.LeagueService.assign_manager_to_team")
+    @patch("administration_panel.views.managers.LeagueService.assign_manager_to_team")
     def test_admin_validation_dictionary_response(self, mocked_assign):
         mocked_assign.side_effect = ValidationError({"team": ["Invalid assignment."]})
         self.authenticate()

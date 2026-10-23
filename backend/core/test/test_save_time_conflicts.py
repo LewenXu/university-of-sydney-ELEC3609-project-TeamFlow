@@ -22,7 +22,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
-from core import serializers as core_serializers
+from core.serializers import users as core_serializers
 from core.auth_utils import MAX_LEGACY_MANAGER_ID, resolve_login_user
 from core.models import AuditLog, CustomUser, ManagerProfile, Team
 from core.serializers import (
@@ -68,7 +68,7 @@ def blind_account_check(blind):
         return nullcontext()
 
     return patch(
-        "core.serializers._check_account_available",
+        "core.serializers.users._check_account_available",
         new=skip_first_call(core_serializers._check_account_available),
     )
 
