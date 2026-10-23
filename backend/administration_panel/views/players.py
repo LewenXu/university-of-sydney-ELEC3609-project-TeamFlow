@@ -9,6 +9,7 @@ from administration_panel.pagination import paginated_response
 from core.audit import audit
 from core.models import Player
 from core.permissions import IsPlatformAdmin
+from core.queries import player_directory_queryset
 from core.serializers.fields import parse_positive_integer
 from core.serializers.players import AdminPlayerWriteSerializer, PlayerSerializer
 
@@ -17,10 +18,7 @@ class AdminPlayerListView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request):
-        queryset = (
-            Player.objects.select_related("team", "position", "status")
-            .prefetch_related("active_slot")
-        )
+        queryset = player_directory_queryset()
         query = request.query_params.get("q", "").strip()
         team_id = request.query_params.get("team", "").strip()
         state = request.query_params.get("status", "").strip().upper()

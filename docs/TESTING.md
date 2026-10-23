@@ -1,5 +1,45 @@
 # Testing and Verification
 
+## Database Read-Query Verification — 2026-10-23
+
+Verified working tree on branch `fix/fix-database-and-data-model`.
+
+- Added nine query-budget regression tests in
+  `core/test/test_read_query_efficiency.py`; all passed.
+- The new tests reproduce the old per-record query growth and verify
+  bounded reads after using the shared team/player/lineup query helpers.
+- All 282 backend tests passed. Combined application line/branch coverage:
+  99% (1890 statements and 388 branches, excluding tests and migration
+  source). The existing one missed statement and partial branch remain in
+  `core/services.py`.
+- Django system checks passed; no migration changes were detected.
+- Installed Google Chrome: all 23 browser tests passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  Chromium and Firefox were not rerun for this change.
+
+Measured query counts for fixtures with up to five starting players:
+
+| Endpoint/scenario | Before | After |
+| --- | --- | --- |
+| Anonymous team detail, 1 / 10 / 30 players | 6 / 19 / 39 | 3 / 3 / 3 |
+| Authenticated team detail, 1 / 10 / 30 players | 7 / 20 / 40 | 4 / 4 / 4 |
+| Manager roster, 1 / 10 / 30 players | 8 / 12 / 12 | 6 / 6 / 6 |
+| Administrator player directory, page sizes 5 / 30 | 3 / 3 | 2 / 2 |
+| Administrator team directory, 30 teams | 32 | 3 |
+
+Authenticated measurements supply the user with DRF `force_authenticate`,
+so they exclude JWT/session credential verification work. The manager
+budget includes its profile permission lookup. Counts are regression
+budgets for these SQLite fixtures, not latency benchmarks. Tests also
+check response content: complete rosters, nested lineup players, empty
+teams, free agents, non-active player statuses, distinct aggregate counts,
+pagination and favourite flags belonging to the current viewer. The
+administrator dashboard has a fixed 12-query budget for 1, 6 and 30 teams.
+
+This change does not alter database tables, constraints, API response
+fields or write operations. Earlier records below describe their own
+revisions.
+
 ## Backend Structure Refactor Verification — 2026-10-23
 
 Verified working tree on branch `fix/fix-django-backend-structure`.

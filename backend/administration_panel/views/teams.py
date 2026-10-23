@@ -1,7 +1,7 @@
 """Teams views for the administrator application."""
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Q
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,6 +10,7 @@ from administration_panel.pagination import paginated_response
 from core.audit import audit
 from core.models import Team
 from core.permissions import IsPlatformAdmin
+from core.queries import team_queryset
 from core.serializers.teams import TeamSerializer, TeamWriteSerializer
 
 
@@ -17,12 +18,7 @@ class AdminTeamListView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request):
-        queryset = Team.objects.select_related(
-            "manager_profile__user",
-        ).annotate(
-            player_count=Count("players", distinct=True),
-            active_count=Count("active_slots", distinct=True),
-        ).order_by("local_name", "team_name")
+        queryset = team_queryset(request.user).order_by("local_name", "team_name")
 
         query = request.query_params.get("q", "").strip()
         state = request.query_params.get("status", "").strip().upper()
@@ -52,9 +48,7 @@ class AdminTeamDetailView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request, team_id):
-        team = Team.objects.select_related(
-            "manager_profile__user",
-        ).filter(pk=team_id).first()
+        team = team_queryset(request.user).filter(pk=team_id).first()
         if not team:
             return Response(
                 {"detail": "Team not found."},

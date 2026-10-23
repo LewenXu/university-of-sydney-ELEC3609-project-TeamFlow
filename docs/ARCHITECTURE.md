@@ -48,7 +48,7 @@ existing public Python imports.
 | `core/views/system.py` | CSRF bootstrap, health and weather endpoints |
 | `administration_panel/views/` | Separate auth, dashboard, users, teams, managers, players, announcements and audit endpoints |
 | `core/serializers/` | Business-specific input validation and response representations; reusable fields in `fields.py` |
-| `core/queries.py` | Shared team read queries, counts and viewer-specific favourite prefetching |
+| `core/queries.py` | Serializer-oriented team, player and lineup reads with counts and viewer-specific favourite prefetching |
 | `core/api/errors.py` | Shared conversion of expected Django validation errors into HTTP 400 responses |
 | `core/api/auth.py` | Login timestamp, user response and cookie issuance after endpoint-specific role checks |
 | `administration_panel/pagination.py` | Bounded pagination for administrator lists |
@@ -114,6 +114,29 @@ Core entities:
 The eight SRS business tables use integer role/team state codes and actual Player reference FKs. SQL constraints enforce legal domains, founded years, jerseys, slot ranges, unique pairs and the team/appointment-time null relationship. Cross-row lifecycle changes are atomic in model/services, including player status/team changes and team deletion. Migration `0003_srs_reference_schema` converts existing data without recreating users/teams/players, and refuses invalid legacy values instead of discarding them.
 
 SQLite is the configured database. File-backed concurrent acceptance tests verify competing appointments, slot allocation, refresh/logout, and refresh replay using independent connections. The write timeout is 20 seconds; this configuration serves local assessment and demo use.
+
+### Read-query preparation
+
+`core/queries.py` groups loading strategies by response representation:
+
+| Query function | Prepared representation | Used by |
+| --- | --- | --- |
+| `team_queryset(user)` | `TeamSerializer`: manager/user, distinct player and lineup counts, viewer favourites | Public discovery/favourites, manager screens, administrator team reads and dashboard |
+| `player_directory_queryset()` | `PlayerSerializer`: nullable team and reverse one-to-one active slot | Administrator player directory, manager roster, nested team detail players |
+| `active_slot_queryset()` | `ActiveSlotSerializer` and its nested player: player team and active slot | Team detail and manager lineup |
+| `team_detail_queryset(user)` | `TeamDetailSerializer`: team card plus both player and lineup collections | Public team detail |
+
+Views apply visibility, resource filters and pagination to these querysets;
+the helpers do not accept HTTP requests or change permissions. Player
+position and status are represented using their stored foreign-key IDs,
+so their reference rows do not need unconditional joins. Nullable teams
+and slots use outer joins, preserving free agents and waitlisted players.
+
+The complete roster and lineup are separate nested serialization paths.
+Both are prepared explicitly to avoid per-player relation lookups. Query
+budget regression tests cover growing rosters, pagination, team counts,
+empty teams, free agents and viewer-specific favourite flags. Database
+tables, constraints and migrations are unchanged by this optimization.
 
 ## Interoperability
 

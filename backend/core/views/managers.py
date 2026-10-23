@@ -10,7 +10,7 @@ from core.api.errors import validation_error_response
 from core.audit import audit
 from core.models import ManagerProfile, Team
 from core.permissions import IsManager
-from core.queries import team_queryset
+from core.queries import active_slot_queryset, player_directory_queryset, team_queryset
 from core.serializers.fields import parse_positive_integer, validate_object_payload
 from core.serializers.managers import ManagerSerializer
 from core.serializers.players import PlayerSerializer
@@ -124,14 +124,10 @@ class ManagerRosterView(APIView):
                 {"detail": "Choose a team before managing players."},
                 status=status.HTTP_409_CONFLICT,
             )
-        players = (
-            manager.team.players
-            .select_related("team", "position", "status")
-            .prefetch_related("active_slot")
-        )
+        players = player_directory_queryset().filter(team_id=manager.team_id)
         active_by_slot = {
             slot.slot_number: slot
-            for slot in manager.team.active_slots.select_related("player")
+            for slot in active_slot_queryset().filter(team_id=manager.team_id)
         }
         slots = []
         for number in range(1, 6):
