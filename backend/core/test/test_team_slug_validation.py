@@ -287,7 +287,7 @@ class TeamSlugValidationTests(TestCase):
         serializer.is_valid(raise_exception=True)
 
         with patch(
-            "core.serializers.Team.objects.create",
+            "core.serializers.teams.Team.objects.create",
             side_effect=IntegrityError("unrelated integrity failure"),
         ):
             with self.assertRaises(IntegrityError):

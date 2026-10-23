@@ -234,13 +234,13 @@ updated implementation mapping.
   Fields, relationships, and constraints.
 - [0001_initial.py](../backend/core/migrations/0001_initial.py):
   Initial migration design.
-- [serializers.py](../backend/core/serializers.py):
+- [serializers/](../backend/core/serializers/):
   Registration, team, player, and account validation and updates.
 - [services.py](../backend/core/services.py):
   Appointment and starting-slot transaction behaviour.
-- [views.py](../backend/core/views.py):
+- [views/](../backend/core/views/):
   Homepage, favourites, complete manager rosters, and permissions.
-- [admin views.py](../backend/administration_panel/views.py):
+- [admin views/](../backend/administration_panel/views/):
   Administrator resource operations.
 
 ## 4. Wireframe and Page Compliance

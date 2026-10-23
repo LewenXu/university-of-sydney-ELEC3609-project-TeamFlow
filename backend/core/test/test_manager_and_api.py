@@ -264,7 +264,7 @@ class CoreApiAndManagerFlowTests(TestCase):
         )
         self.assertEqual(free_agent.status_code, 400)
 
-    @patch("core.views.LeagueService.withdraw_manager")
+    @patch("core.views.managers.LeagueService.withdraw_manager")
     def test_validation_dictionary_is_returned_without_server_error(self, mocked_withdraw):
         mocked_withdraw.side_effect = ValidationError({"team": ["Cannot withdraw now."]})
         self.authenticate()

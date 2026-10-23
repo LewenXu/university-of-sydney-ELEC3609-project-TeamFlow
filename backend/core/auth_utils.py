@@ -18,7 +18,7 @@ from rest_framework_simplejwt.utils import (
     get_md5_hash_password,
 )
 
-from .models import AuditLog, CustomUser, ManagerProfile
+from .models import CustomUser, ManagerProfile
 
 
 ACCESS_COOKIE = "access_token"
@@ -29,39 +29,6 @@ SESSION_PREFIX = "session:"
 LOGIN_IDENTIFIER_MAX_LENGTH = 256
 LOGIN_PASSWORD_MAX_LENGTH = 4096
 MAX_LEGACY_MANAGER_ID = 2**63 - 1
-
-
-def client_ip(request):
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",", 1)[0].strip()
-    return request.META.get("REMOTE_ADDR")
-
-
-def audit(
-    request,
-    action,
-    entity_type,
-    entity_id="",
-    actor_override=None,
-    **details,
-):
-    user = actor_override
-    if user is None:
-        user = (
-            request.user
-            if getattr(request, "user", None)
-            and request.user.is_authenticated
-            else None
-        )
-    return AuditLog.objects.create(
-        actor=user,
-        action=action,
-        entity_type=entity_type,
-        entity_id=str(entity_id or ""),
-        details=details,
-        ip_address=client_ip(request),
-    )
 
 
 def resolve_login_user(identifier):

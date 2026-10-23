@@ -33,9 +33,39 @@ The React SPA is split by user intent instead of sharing one overloaded screen:
 
 The manager and administrator shells are intentionally distinct. An administrator cannot authenticate through the public login API.
 
+## Backend modules and responsibilities
+
+The API modules are grouped by business area. URL files import endpoint
+classes from those modules directly, while package-level exports preserve
+existing public Python imports.
+
+| Module | Responsibility |
+| --- | --- |
+| `core/views/auth.py` | Registration, public login, logout, refresh and current-user HTTP endpoints |
+| `core/views/public.py` | Public homepage, team discovery, team details and announcements |
+| `core/views/favourites.py` | Supporter favourite endpoints |
+| `core/views/managers.py` | Manager dashboard, appointments and roster endpoints |
+| `core/views/system.py` | CSRF bootstrap, health and weather endpoints |
+| `administration_panel/views/` | Separate auth, dashboard, users, teams, managers, players, announcements and audit endpoints |
+| `core/serializers/` | Business-specific input validation and response representations; reusable fields in `fields.py` |
+| `core/queries.py` | Shared team read queries, counts and viewer-specific favourite prefetching |
+| `core/api/errors.py` | Shared conversion of expected Django validation errors into HTTP 400 responses |
+| `core/api/auth.py` | Login timestamp, user response and cookie issuance after endpoint-specific role checks |
+| `administration_panel/pagination.py` | Bounded pagination for administrator lists |
+| `core/audit.py` | Actor/IP resolution and application audit recording |
+| `core/auth_utils.py` | Credential lookup, account lockout, token rotation and session revocation |
+
+Views own HTTP permissions, orchestration and responses. Serializers own
+the input/output contract, including field validation and save-time
+uniqueness conflict reporting. `LeagueService` owns the multi-entity manager
+and roster operations. Models, querysets and database constraints provide
+the underlying integrity protections, including changes initiated outside
+an API endpoint. Serializers retain atomic persistence for their writes;
+this is not a claim that all persistence or business rules live in services.
+
 ## Application and domain layer
 
-Thin DRF views validate transport concerns. Business invariants live in `core/services.py`:
+`core/services.py` coordinates manager appointments and roster operations:
 
 - one manager ↔ at most one team;
 - one team ↔ at most one manager;
@@ -43,11 +73,31 @@ Thin DRF views validate transport concerns. Business invariants live in `core/se
 - active player must belong to the same team;
 - returning a player to the waitlist removes only the slot;
 - assigned managers cannot directly claim another team, and allocation conflicts preserve the existing lineup;
-- non-ACTIVE team transitions clear the manager and appointment timestamp together;
 - administrator replacement removes and establishes appointments in one transaction;
 - assignment operations use `transaction.atomic`; SQLite uses `BEGIN IMMEDIATE` with a bounded lock timeout, and row locks are requested where supported.
 
-This avoids putting domain rules in React or duplicating them across API views.
+Non-ACTIVE team transitions clear the manager and appointment timestamp in
+the model/queryset lifecycle. Player changes similarly remove incompatible
+lineup slots. These integrity hooks remain in models so direct ORM writes
+receive the same protection. React presents these rules and backend errors;
+the backend remains authoritative.
+
+## Django templates and the React API
+
+The application uses a hybrid presentation architecture:
+
+- `/services/` follows Django's server-rendered MVT path:
+  URL routing → `ServiceIndexView` → ORM counts →
+  `templates/core/service_index.html` → HTML.
+- Main user workflows use React and JSON:
+  React → API request → DRF view → serializers/services/ORM → JSON → React.
+
+`core/template_views.py` supplies live database counts to the Django
+template, which links to the league XML and SOAP feeds. Its stylesheet is
+served through Django static files. Backend template tests verify the
+template selection, counts and links. React components and DRF serializers
+are not Django templates; the API endpoints do not render their JSON
+through the Django template engine.
 
 ## Persistence layer
 
@@ -93,19 +143,3 @@ XML is generated from the same ORM records as JSON, preventing separate data tru
 - website administrators manage supporter/manager accounts; administrator provisioning and infrastructure configuration remain outside the web panel;
 - production startup rejects debug mode, placeholder secrets, missing hosts/origins, insecure cookies, disabled HTTPS redirect, and disabled HSTS;
 - security headers and Nginx CSP are supplied.
-
-## Mapping to the supplied web-application syllabus
-
-The requested final stack is Python/React rather than Java/J2EE or .NET, but it covers the same architectural themes:
-
-| Syllabus concept | TeamFlow implementation | Java / .NET analogue |
-| --- | --- | --- |
-| Presentation layer | React components and routes | JSP/Razor/Blazor views |
-| MVC separation | React views + DRF controllers + ORM models | Servlets/JSP or ASP.NET MVC |
-| JDBC / ADO.NET persistence | Django ORM and database driver | JDBC repository / EF Core or ADO.NET |
-| Advanced ORM | Django models, relations, migrations, constraints | Hibernate/JPA / Entity Framework |
-| AJAX | Axios REST calls | `fetch` to Servlet/Web API |
-| XML | ElementTree XML service | JAXB/XML serializer |
-| SOAP | SOAP Envelope endpoint | JAX-WS/WCF |
-
-The architectural separation is therefore preserved even though the implementation language follows Postly.
