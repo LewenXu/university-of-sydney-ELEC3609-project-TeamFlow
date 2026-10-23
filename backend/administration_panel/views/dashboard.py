@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from core.models import ActiveSlot, AuditLog, CustomUser, ManagerProfile, Player, Team
 from core.permissions import IsPlatformAdmin
+from core.queries import team_queryset
 from core.serializers.audit import AuditLogSerializer
 from core.serializers.teams import TeamSerializer
 
@@ -14,10 +15,7 @@ class AdminDashboardView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request):
-        team_rows = Team.objects.annotate(
-            player_count=Count("players", distinct=True),
-            active_count=Count("active_slots", distinct=True),
-        ).order_by("-player_count")[:6]
+        team_rows = team_queryset(request.user).order_by("-player_count")[:6]
         recent = AuditLog.objects.select_related("actor")[:8]
         return Response({
             "stats": {

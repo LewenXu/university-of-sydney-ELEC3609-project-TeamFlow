@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.models import ActiveSlot, Announcement, CustomUser, Player, Team
-from core.queries import team_queryset
+from core.queries import team_detail_queryset, team_queryset
 from core.serializers.announcements import AnnouncementSerializer
 from core.serializers.teams import TeamDetailSerializer, TeamSerializer
 
@@ -75,8 +75,7 @@ class TeamDetailView(APIView):
 
     def get(self, request, slug):
         team = (
-            team_queryset(request.user)
-            .prefetch_related("players", "active_slots__player")
+            team_detail_queryset(request.user)
             .filter(slug=slug, status=Team.Status.ACTIVE)
             .first()
         )
