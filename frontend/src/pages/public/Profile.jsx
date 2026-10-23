@@ -7,7 +7,7 @@ import InlineAlert from '../../components/InlineAlert.jsx'
 
 
 export default function Profile() {
-  const { user, refreshUser } = useAuth()
+  const { user, updateUser } = useAuth()
   const [form, setForm] = useState(user)
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -15,12 +15,26 @@ export default function Profile() {
 
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const submit = async (event) => {
-    event.preventDefault(); setBusy(true); setNotice(null)
+    event.preventDefault()
+    setBusy(true)
+    setNotice(null)
     try {
       await ensureCsrf()
-      await api.patch('/auth/me/', { username: form.username, email: form.email, first_name: form.first_name, last_name: form.last_name, phone_number: form.phone_number, avatar_color: form.avatar_color })
-      await refreshUser(); setNotice({ type: 'success', text: 'Profile changes saved.' })
-    } catch (err) { setNotice({ type: 'error', text: errorMessage(err, 'Profile could not be saved.') }) } finally { setBusy(false) }
+      const { data } = await api.patch('/auth/me/', {
+        username: form.username,
+        email: form.email,
+        first_name: form.first_name,
+        last_name: form.last_name,
+        phone_number: form.phone_number,
+        avatar_color: form.avatar_color,
+      })
+      updateUser(data)
+      setNotice({ type: 'success', text: 'Profile changes saved.' })
+    } catch (err) {
+      setNotice({ type: 'error', text: errorMessage(err, 'Profile could not be saved.') })
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (

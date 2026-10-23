@@ -166,3 +166,30 @@ XML is generated from the same ORM records as JSON, preventing separate data tru
 - website administrators manage supporter/manager accounts; administrator provisioning and infrastructure configuration remain outside the web panel;
 - production startup rejects debug mode, placeholder secrets, missing hosts/origins, insecure cookies, disabled HTTPS redirect, and disabled HSTS;
 - security headers and Nginx CSP are supplied.
+
+### Frontend session verification
+
+`AuthContext` distinguishes a confirmed signed-out result from an
+unavailable session check. CSRF bootstrap runs before identity lookup so
+an expired access token can safely use the existing cookie refresh flow.
+
+| Verification result | Frontend behaviour |
+| --- | --- |
+| Identity lookup succeeds | Store the backend user and allow role checks |
+| HTTP 401 remains after refresh handling | Clear the user and redirect to the appropriate login entry |
+| Network failure, server error or unavailable refresh/bootstrap | Keep any existing user state; show a retryable session-check error instead of treating it as logout |
+| Session check is still pending | Show the session loader before mounting protected content |
+
+All route guards share the loading/error gate, then apply their existing
+role checks. Retry repeats CSRF bootstrap and identity lookup. Successful
+login, registration, logout and profile updates invalidate older identity
+checks; cancelled or superseded responses cannot replace newer state.
+
+Profile updates use the user representation returned by `PATCH /api/auth/me/`
+to update the context directly, avoiding an unnecessary follow-up identity
+GET. Failed saves preserve the form and existing identity. Backend
+credential validation, permissions, session revocation and token rotation
+remain the authority for access; the frontend state handling does not
+change those backend rules. Public and administrator login endpoints
+already share `core/api/auth.py` for login completion while keeping their
+separate role checks and entry points.

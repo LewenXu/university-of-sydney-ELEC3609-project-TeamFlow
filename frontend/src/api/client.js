@@ -11,8 +11,8 @@ const api = axios.create({
 
 let refreshPromise = null
 
-export async function ensureCsrf() {
-  await api.get('/csrf/')
+export async function ensureCsrf(signal) {
+  await api.get('/csrf/', { signal })
 }
 
 api.interceptors.response.use(
