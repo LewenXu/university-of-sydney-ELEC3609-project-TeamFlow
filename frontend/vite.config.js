@@ -16,6 +16,10 @@ export default defineConfig({
         target: process.env.TEAMFLOW_API_URL || 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
+      '/static': {
+        target: process.env.TEAMFLOW_API_URL || 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
     },
   },
 })
