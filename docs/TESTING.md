@@ -1,5 +1,33 @@
 # Testing and Verification
 
+## Authentication Session Recovery Verification — 2026-10-23
+
+Verified working tree on branch
+`fix/fix-user-authentication-and-management`.
+
+- Frontend ESLint and production build passed.
+- All 282 backend tests passed; backend source and database schema were
+  unchanged in this revision. This run did not remeasure backend coverage.
+- Complete installed Google Chrome suite: 37/37 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+- Fourteen new browser regression cases in `e2e/auth-session.spec.js`
+  cover supporter, manager and administrator session checks during network
+  and server outages, retries while an outage continues, recovery, and
+  confirmed expiry redirecting to the correct login entry point.
+- Additional cases verify unavailable refresh/CSRF services, real backend
+  refresh recovery from an invalid access cookie, profile updates without
+  a follow-up identity GET, and an old identity response arriving after a
+  completed login.
+- Network/server error cases use browser interception; the profile-save
+  and token-refresh success cases also verify real backend responses.
+- Chromium and Firefox were not rerun for this change.
+
+Profile save uses the backend PATCH response to update the shared user.
+Unconfirmed session checks show a retryable error before protected content
+mounts. Existing logout-failure tests remain in the complete suite and
+verify that failed logout does not prematurely discard frontend identity.
+Older records below apply to their stated branches/revisions.
+
 ## Database Read-Query Verification — 2026-10-23
 
 Verified working tree on branch `fix/fix-database-and-data-model`.

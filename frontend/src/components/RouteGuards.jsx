@@ -1,38 +1,55 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext.jsx'
 import PageLoader from './PageLoader.jsx'
+import LoadError from './LoadError.jsx'
+
+
+function SessionGate({ children, label }) {
+  const { loading, sessionError, refreshUser } = useAuth()
+  if (loading) return <PageLoader label={label} />
+  if (sessionError) return <LoadError message={sessionError} onRetry={refreshUser} />
+  return children
+}
 
 
 export function RequireAuth({ children }) {
-  const { user, loading } = useAuth()
+  const { user } = useAuth()
   const location = useLocation()
-  if (loading) return <PageLoader label="Checking your session" />
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
-  return children
+  return (
+    <SessionGate label="Checking your session">
+      {user ? children : <Navigate to="/login" state={{ from: location }} replace />}
+    </SessionGate>
+  )
 }
 
 export function RequireManager({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <PageLoader label="Opening manager workspace" />
-  if (!user) return <Navigate to="/login" replace />
-  if (user.role !== 'MANAGER') return <Navigate to="/dashboard" replace />
-  return children
+  const { user } = useAuth()
+  return (
+    <SessionGate label="Opening manager workspace">
+      {!user ? <Navigate to="/login" replace />
+        : user.role !== 'MANAGER' ? <Navigate to="/dashboard" replace /> : children}
+    </SessionGate>
+  )
 }
 
 export function RequireSupporter({ children }) {
-  const { user, loading } = useAuth()
+  const { user } = useAuth()
   const location = useLocation()
-  if (loading) return <PageLoader label="Opening your dashboard" />
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
-  if (user.role === 'MANAGER') return <Navigate to="/manager" replace />
-  if (user.role !== 'USER') return <Navigate to="/control" replace />
-  return children
+  return (
+    <SessionGate label="Opening your dashboard">
+      {!user ? <Navigate to="/login" state={{ from: location }} replace />
+        : user.role === 'MANAGER' ? <Navigate to="/manager" replace />
+          : user.role !== 'USER' ? <Navigate to="/control" replace /> : children}
+    </SessionGate>
+  )
 }
 
 export function RequireAdmin({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <PageLoader label="Opening control panel" />
-  if (!user) return <Navigate to="/control/login" replace />
-  if (user.role !== 'ADMIN' || !user.is_staff) return <Navigate to="/" replace />
-  return children
+  const { user } = useAuth()
+  return (
+    <SessionGate label="Opening control panel">
+      {!user ? <Navigate to="/control/login" replace />
+        : user.role !== 'ADMIN' || !user.is_staff ? <Navigate to="/" replace /> : children}
+    </SessionGate>
+  )
 }
