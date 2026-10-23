@@ -258,8 +258,10 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Keep this terminal running and open `http://127.0.0.1:5173`.
 
-Vite proxies `/api` and `/services` to Django at
-`http://127.0.0.1:8000` by default. These instructions require ports
+Vite proxies `/api`, `/services`, and `/static` to Django at
+`http://127.0.0.1:8000` by default. The `/static` proxy serves the Django
+service index stylesheet when opening `/services/` through Vite.
+These instructions require ports
 8000 and 5173 to be available.
 
 If you intentionally use another frontend origin, update
