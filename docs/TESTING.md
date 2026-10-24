@@ -1,5 +1,39 @@
 # Testing and Verification
 
+## Modern Web Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-modern-web`, based on the
+committed external API integration revision.
+
+- Complete installed Google Chrome suite: 75/75 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+- Nine targeted Google Chrome cases in `e2e/modern-web.spec.js` passed with
+  `--retries=0` after adding a pathname key to the suspense boundary.
+  The initial delayed-navigation assertion exposed retention of the old
+  page during a transition; the updated boundary now shows a loader while
+  keeping public navigation visible.
+- Module tests verify on-demand public page imports, no automatic loading
+  of administrator/manager pages on the homepage, recoverable module-load
+  failure, and anonymous redirects before protected page modules render.
+- Directory tests cover debounced typing, hiding mismatched old results,
+  cancellation with late responses, network/server errors and retry,
+  retained data after refresh failure, navigation-free refresh recovery,
+  and successful empty results followed by clearing search.
+- Frontend ESLint, production build, formatting check and all four CSV
+  unit tests passed. No runtime dependency was added.
+- The production build emits 18 page chunks plus shared chunks. The entry
+  JavaScript is 320.54 kB (102.62 kB gzip), compared with 414.64 kB
+  (122.57 kB gzip) in the preceding revision. These are entry-file sizes,
+  not total homepage transfer sizes or browser timing measurements;
+  opening a page also loads its page/shared chunks. Stylesheets remain
+  in the shared entry CSS.
+- Backend source/schema are unchanged; backend tests and coverage were
+  not rerun. Chromium and Firefox were not rerun for this revision.
+
+Module-request interception runs against the Vite development server.
+The production split is confirmed by build output; production-browser
+performance was not benchmarked.
+
 ## External API Integration Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-external-api-integration`, based

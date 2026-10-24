@@ -33,6 +33,30 @@ The React SPA is split by user intent instead of sharing one overloaded screen:
 
 The manager and administrator shells are intentionally distinct. An administrator cannot authenticate through the public login API.
 
+### Route loading and public directory state
+
+`App.jsx` declares the 18 page modules through `React.lazy`. Layouts and
+role guards remain in the entry bundle. Each page uses the shared
+`RoutePage` suspense boundary inside its layout and, for protected pages,
+inside its role guard. The boundary is keyed by pathname so a newly opened
+page displays a loader while its module is pending, retaining surrounding
+navigation. Module-load failures reach the existing application error
+boundary, whose retry reloads the application. Backend permissions remain
+the authority for data access.
+
+`hooks/useTeamDirectory.js` owns the public directory request lifecycle;
+`ExploreTeams.jsx` owns the input and presentation. Non-empty searches are
+debounced by 220 ms. Changing the query cancels its previous timer/request,
+and an aborted response cannot publish results. State records both the
+query and refresh revision: a new query immediately hides mismatched data,
+while a refresh can keep results belonging to that same query.
+
+Search failure, successful empty results and refresh failure have separate
+UI states. A failed new search shows a retry rather than a no-results
+message. A failed refresh retains matching cards with a stale-data warning.
+Retry repeats the current query without navigating. This hook does not
+introduce a cross-page cache or a new dependency.
+
 ### AJAX loading and post-write refresh
 
 `useApiResource` exposes separate operations for initial/retry loading and

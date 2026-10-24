@@ -64,6 +64,10 @@ commands rather than managed through the public registration interface.
 | Interoperability | JSON REST, XML league feed, SOAP XML envelope, Open-Meteo integration |
 | Operations | Custom administration interface, audit records, health endpoint, Docker, Nginx, Gunicorn |
 
+Frontend pages load on demand through React lazy imports and a shared
+loading boundary. Public club search debounces input, cancels superseded
+requests and distinguishes empty results from loading/refresh failures.
+
 The main directories are:
 
 ```text

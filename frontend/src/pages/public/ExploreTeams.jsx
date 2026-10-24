@@ -1,40 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { FiRefreshCw, FiSearch, FiX } from 'react-icons/fi'
-import api, { errorMessage, isCanceled } from '../../api/client.js'
 import EmptyState from '../../components/EmptyState.jsx'
-import InlineAlert from '../../components/InlineAlert.jsx'
+import LoadError from '../../components/LoadError.jsx'
+import RefreshError from '../../components/RefreshError.jsx'
+import useTeamDirectory from '../../hooks/useTeamDirectory.js'
 import PageLoader from '../../components/PageLoader.jsx'
 import TeamCard from '../../components/TeamCard.jsx'
 
 export default function ExploreTeams() {
-  const [teams, setTeams] = useState([])
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timer = window.setTimeout(async () => {
-      setLoading(true)
-      setError('')
-      try {
-        const { data } = await api.get('/teams/', {
-          params: { q: query },
-          signal: controller.signal,
-        })
-        setTeams(data)
-      } catch (err) {
-        if (!isCanceled(err)) setError(errorMessage(err, 'Teams could not be loaded.'))
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }, 220)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query, revision])
+  const { teams, loading, error, refresh } = useTeamDirectory(query)
 
   return (
     <div className="directory-page">
@@ -62,28 +37,33 @@ export default function ExploreTeams() {
           )}
         </label>
       </section>
-      <section className="section-wrap directory-results">
+      <section
+        className="section-wrap directory-results"
+        aria-label="Club search results"
+        aria-busy={loading}
+      >
         <div className="results-toolbar">
           <div>
             <h2>{query ? `Results for “${query}”` : 'All active clubs'}</h2>
-            <span>{teams.length} teams found</span>
+            <span aria-live="polite">
+              {loading
+                ? 'Searching clubs…'
+                : teams
+                  ? `${teams.length} teams found`
+                  : 'Results unavailable'}
+            </span>
           </div>
-          <button
-            className="button subtle"
-            type="button"
-            onClick={() => setRevision((value) => value + 1)}
-            disabled={loading}
-          >
+          <button className="button subtle" type="button" onClick={refresh} disabled={loading}>
             <FiRefreshCw /> Refresh live rosters
           </button>
         </div>
-        {error && (
-          <InlineAlert type="error" onClose={() => setError('')}>
-            {error}
-          </InlineAlert>
-        )}
-        {loading ? (
-          <PageLoader label="Searching clubs" />
+        <RefreshError message={teams ? error : ''} onRetry={refresh} loading={loading} />
+        {teams === null ? (
+          error ? (
+            <LoadError message={error} onRetry={refresh} />
+          ) : (
+            <PageLoader label="Searching clubs" />
+          )
         ) : teams.length ? (
           <div className="team-grid wide">
             {teams.map((team) => (
