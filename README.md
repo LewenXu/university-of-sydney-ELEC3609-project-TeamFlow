@@ -54,7 +54,7 @@ for implementation and acceptance evidence.
 - Assign, atomically replace, or remove manager appointments.
 - Manage players and announcements through the limited custom panel.
 - Filter and paginate records.
-- Export an audit page as CSV.
+- Export all audit records, filtered results or the current page as CSV, including complete structured details and recorded before/after changes.
 - Review append-only audit records for privileged mutations.
 
 Website administrator access can be granted to an existing account through

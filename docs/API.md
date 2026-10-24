@@ -93,6 +93,7 @@ the same transaction and recheck the current appointment before writing.
 | Players | `GET/POST /api/admin/players/`, `PATCH/DELETE /api/admin/players/{id}/` |
 | Announcements | `GET/POST /api/admin/announcements/`, `PATCH/DELETE /api/admin/announcements/{id}/` |
 | Audit | `GET /api/admin/audit/` |
+| Complete audit CSV | `GET /api/admin/audit/export/` |
 
 Account PATCH supports `USER`, `MANAGER` and `ADMIN`. Manager access requires
 a unique positive `legacy_manager_id` within the existing login-ID bounds;
@@ -146,3 +147,22 @@ REST continues to return symbolic `USER|MANAGER|ADMIN`, `ACTIVE|INACTIVE|ARCHIVE
 - `GET|POST /services/league.soap`
 
 Both are intentionally read-only snapshots.
+
+### Audit CSV and change details
+
+`GET /api/admin/audit/export/` requires an active platform administrator.
+Use `scope=all` (default) for every record, `scope=filtered` for all results
+matching `q` and `action`, or `scope=page` for one filtered page using `page`
+and `page_size` (same defaults, bounds and clamping as the list endpoint).
+Filenames are `teamflow-audit-{scope}.csv`. Exports exclude later inserted IDs.
+
+Columns: Timestamp, Actor, Action, Entity, Entity ID, Details (complete JSON),
+IP address. UTF-8 with BOM, quoted cells and CRLF separators support desktop
+spreadsheets; formula-like values receive a text apostrophe prefix.
+
+New administrator account/player/team/announcement updates and manager player
+updates record actual differences as `details.changes`, for example:
+`{"changes":{"first_name":{"before":"Old","after":"New"}}}`.
+Unchanged values are omitted; an unchanged submission has `"changes": {}`.
+The snapshot uses an explicit allowlist and excludes credentials. Older events
+retain their original details; missing historical values cannot be recovered.

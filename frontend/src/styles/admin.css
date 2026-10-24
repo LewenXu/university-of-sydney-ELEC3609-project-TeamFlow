@@ -734,6 +734,7 @@
   background: #fff5f5;
 }
 .json-details {
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-500);
   font-family: ui-monospace, monospace;
@@ -741,6 +742,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.audit-export-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.audit-export-controls select {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: white;
+  color: var(--ink-900);
+}
+
 .action-code {
   display: inline-block;
   border-radius: 5px;

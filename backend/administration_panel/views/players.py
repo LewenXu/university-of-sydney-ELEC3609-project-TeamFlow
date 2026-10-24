@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from administration_panel.pagination import paginated_response
-from core.audit import audit
+from core.audit import audit, edit_changes, edit_snapshot
 from core.models import Player
 from core.permissions import IsPlatformAdmin
 from core.queries import player_directory_queryset
@@ -62,7 +62,7 @@ class AdminPlayerDetailView(APIView):
 
     @transaction.atomic
     def patch(self, request, player_id):
-        player = Player.objects.filter(pk=player_id).first()
+        player = Player.objects.select_for_update().filter(pk=player_id).first()
         if not player:
             return Response(
                 {"detail": "Player not found."},
@@ -74,19 +74,20 @@ class AdminPlayerDetailView(APIView):
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+        before = edit_snapshot(player)
         player = serializer.save()
         audit(
             request,
             "ADMIN_PLAYER_UPDATE",
             "PLAYER",
             player.id,
-            fields=list(serializer.validated_data),
+            changes=edit_changes(before, player),
         )
         return Response(PlayerSerializer(player).data)
 
     @transaction.atomic
     def delete(self, request, player_id):
-        player = Player.objects.filter(pk=player_id).first()
+        player = Player.objects.select_for_update().filter(pk=player_id).first()
         if not player:
             return Response(
                 {"detail": "Player not found."},

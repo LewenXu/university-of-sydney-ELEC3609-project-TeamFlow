@@ -1,5 +1,28 @@
 # Testing and Verification
 
+## Complete Audit CSV Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-audit-csv-export`.
+
+- All 336 backend tests passed, including twelve new CSV/audit cases covering all
+  records beyond one page, ignored list filters, complete nested JSON details,
+  Unicode and CSV escaping, formula prefixes, permission checks, empty exports,
+  insert cutoffs and bounded query count.
+- Five installed Google Chrome administrator-hardening cases passed with no
+  retries against a disposable database. The real CSV download contains every
+  audit record even while the visible list is filtered to zero records. Its
+  filename, BOM, headers, row count and structured details were checked.
+- Filtered and current-page CSV scopes match the shared list filters and
+  pagination. Tests check actual account/team before-and-after values, omit
+  unchanged fields, and reject invalid export scopes.
+- Browser checks verify compact JSON changes with single-line ellipsis and selected CSV scope/filter
+  parameters, and cover failed export retry, disabled duplicate requests
+  during download, and the existing multi-page team selector cases.
+- The export button screenshot was visually inspected. ESLint, production
+  build, formatting check and whitespace checks passed.
+- The complete browser suite and spreadsheet desktop applications were not
+  rerun for this change.
+
 ## Administrator Account Role Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-admin-account-roles`.

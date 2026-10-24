@@ -262,11 +262,25 @@ published only after every page succeeds. A failed later page presents a
 retry instead of a partial selection list. The existing backend permission
 boundary and pagination limits remain unchanged.
 
-Audit page CSV export uses `utils/csv.js` for quoted cells, escaped quotes
-and CRLF row separators. Formula-like cell prefixes (including leading
-whitespace followed by `=`, `+`, `-` or `@`, and initial tab/newline controls)
-receive an apostrophe text prefix. Ordinary names and Unicode are preserved.
-This export remains scoped to the current audit page.
+Audit CSV export uses the administrator-only `GET /api/admin/audit/export/`
+endpoint. The all scope ignores filters; filtered and page scopes share the
+list query builder and ordering, with page scope matching list pagination.
+It captures the highest
+current event ID and streams all records up to that ID in newest-first order.
+`administration_panel/audit_csv.py` includes full JSON Details, quoted cells,
+escaped quotes, CRLF separators and a UTF-8 BOM for spreadsheet compatibility.
+Formula-like cell prefixes receive an apostrophe text prefix. Actors are joined
+in the export query to avoid per-row database lookups. The frontend downloads
+the response as a Blob, disables duplicate requests, cancels on unmount and
+shows a retryable error if the download request fails.
+
+Editable-value snapshots in `core/audit.py` use an explicit field allowlist.
+Administrator account/player/team/announcement updates and manager player
+updates capture before/after differences under `details.changes` within the
+write transaction. Credentials are excluded and unchanged fields are omitted.
+The audit table shows compact JSON on one line with an ellipsis and a full-value
+hover title. CSV retains the complete stored JSON; legacy events
+are preserved without inventing historical values.
 
 
 ### Frontend source organization and accessibility

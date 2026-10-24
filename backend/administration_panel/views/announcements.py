@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from administration_panel.pagination import paginated_response
-from core.audit import audit
+from core.audit import audit, edit_changes, edit_snapshot
 from core.models import Announcement
 from core.permissions import IsPlatformAdmin
 from core.serializers.announcements import (
@@ -57,7 +57,7 @@ class AdminAnnouncementDetailView(APIView):
 
     @transaction.atomic
     def patch(self, request, announcement_id):
-        announcement = Announcement.objects.filter(
+        announcement = Announcement.objects.select_for_update().filter(
             pk=announcement_id,
         ).first()
         if not announcement:
@@ -71,6 +71,7 @@ class AdminAnnouncementDetailView(APIView):
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+        before = edit_snapshot(announcement)
         if (
             serializer.validated_data.get("status")
             == Announcement.Status.PUBLISHED
@@ -83,12 +84,13 @@ class AdminAnnouncementDetailView(APIView):
             "ADMIN_ANNOUNCEMENT_UPDATE",
             "ANNOUNCEMENT",
             announcement.id,
+            changes=edit_changes(before, announcement),
         )
         return Response(AnnouncementSerializer(announcement).data)
 
     @transaction.atomic
     def delete(self, request, announcement_id):
-        announcement = Announcement.objects.filter(
+        announcement = Announcement.objects.select_for_update().filter(
             pk=announcement_id,
         ).first()
         if not announcement:

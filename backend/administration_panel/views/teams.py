@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from administration_panel.pagination import paginated_response
-from core.audit import audit
+from core.audit import audit, edit_changes, edit_snapshot
 from core.models import Team
 from core.permissions import IsPlatformAdmin
 from core.queries import team_queryset
@@ -75,13 +75,14 @@ class AdminTeamDetailView(APIView):
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+        before = edit_snapshot(team)
         team = serializer.save()
         audit(
             request,
             "ADMIN_TEAM_UPDATE",
             "TEAM",
             team.id,
-            fields=list(serializer.validated_data),
+            changes=edit_changes(before, team),
         )
         return Response(
             TeamSerializer(team, context={"request": request}).data

@@ -1,15 +1,20 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FiActivity, FiDownload, FiFilter, FiSearch, FiShield } from 'react-icons/fi'
-import api from '../../api/client.js'
+import api, { errorMessage, isCanceled } from '../../api/client.js'
+import InlineAlert from '../../components/InlineAlert.jsx'
 import LoadError from '../../components/LoadError.jsx'
 import PageLoader from '../../components/PageLoader.jsx'
 import Pagination from '../../components/Pagination.jsx'
 import useApiResource from '../../hooks/useApiResource.js'
-import { rowsToCsv } from '../../utils/csv.js'
 
 export default function AdminAudit() {
   const [filters, setFilters] = useState({ q: '', action: '', page: 1, page_size: 20 })
   const [draftQuery, setDraftQuery] = useState('')
+  const [exportScope, setExportScope] = useState('all')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const exportRequest = useRef(null)
+  useEffect(() => () => exportRequest.current?.abort(), [])
   const requestAudit = useCallback(
     async (signal) => {
       const { data } = await api.get('/admin/audit/', { params: filters, signal })
@@ -25,23 +30,38 @@ export default function AdminAudit() {
   if (error) return <LoadError message={error} onRetry={retry} />
   if (!payload) return <PageLoader label="Loading audit trail" />
 
-  const exportCsv = () => {
-    const header = ['Timestamp', 'Actor', 'Action', 'Entity', 'Entity ID', 'IP address']
-    const rows = payload.results.map((event) => [
-      event.created_at,
-      event.actor_name,
-      event.action,
-      event.entity_type,
-      event.entity_id,
-      event.ip_address || '',
-    ])
-    const csv = rowsToCsv([header, ...rows])
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `teamflow-audit-page-${payload.page}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+  const exportCsv = async () => {
+    if (exportRequest.current) return
+    const controller = new AbortController()
+    exportRequest.current = controller
+    setExporting(true)
+    setExportError('')
+    const scope = exportScope
+    try {
+      const { data } = await api.get('/admin/audit/export/', {
+        responseType: 'blob',
+        params: { ...filters, page: payload.page, scope },
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      const url = URL.createObjectURL(data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `teamflow-audit-${scope}.csv`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch (error) {
+      if (!isCanceled(error) && !controller.signal.aborted) {
+        setExportError(
+          errorMessage(error, 'The complete audit CSV could not be exported. Please try again.'),
+        )
+      }
+    } finally {
+      if (exportRequest.current === controller) exportRequest.current = null
+      if (!controller.signal.aborted) setExporting(false)
+    }
   }
 
   return (
@@ -63,11 +83,38 @@ export default function AdminAudit() {
           <div>
             <span className="eyebrow">SECURITY EVENTS</span>
             <h2>Activity log</h2>
+            <p>
+              Choose all records, filtered results or the current page. Every CSV includes full
+              details.
+            </p>
           </div>
-          <button className="button subtle" onClick={exportCsv}>
-            <FiDownload /> Export page CSV
-          </button>
+          <div className="audit-export-controls">
+            <label htmlFor="audit-export-scope">Export scope</label>
+            <select
+              id="audit-export-scope"
+              value={exportScope}
+              onChange={(event) => setExportScope(event.target.value)}
+              disabled={exporting}
+            >
+              <option value="all">All records</option>
+              <option value="filtered">All filtered results</option>
+              <option value="page">Current page (with filters)</option>
+            </select>
+            <button
+              className="button subtle"
+              type="button"
+              onClick={exportCsv}
+              disabled={exporting}
+            >
+              <FiDownload /> {exporting ? 'Exporting CSV…' : 'Export CSV'}
+            </button>
+          </div>
         </div>
+        {exportError && (
+          <InlineAlert type="error" onClose={() => setExportError('')}>
+            {exportError}
+          </InlineAlert>
+        )}
         <form
           className="admin-filterbar"
           onSubmit={(event) => {
@@ -137,8 +184,8 @@ export default function AdminAudit() {
                 <b>{event.entity_type}</b>
                 <small>#{event.entity_id || '—'}</small>
               </span>
-              <span role="cell" className="json-details">
-                {Object.keys(event.details).length ? JSON.stringify(event.details) : '—'}
+              <span role="cell" className="json-details" title={JSON.stringify(event.details)}>
+                {JSON.stringify(event.details)}
               </span>
               <span role="cell">{event.ip_address || 'local'}</span>
             </div>

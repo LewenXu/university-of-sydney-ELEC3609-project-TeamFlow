@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from administration_panel.pagination import paginated_response
-from core.audit import audit
+from core.audit import audit, edit_changes, edit_snapshot
 from core.models import CustomUser
 from core.permissions import IsPlatformAdmin
 from core.serializers.users import (
@@ -118,6 +118,7 @@ class AdminUserDetailView(APIView):
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+        before = edit_snapshot(user)
         next_role = serializer.validated_data.get("role", user.role)
         next_active = serializer.validated_data.get("is_active", user.is_active)
         if user.pk == request.user.pk and (next_role != user.role or not next_active):
@@ -131,6 +132,6 @@ class AdminUserDetailView(APIView):
             "ADMIN_USER_UPDATE",
             "USER",
             user.id,
-            fields=list(serializer.validated_data),
+            changes=edit_changes(before, user),
         )
         return Response(UserSerializer(user).data)

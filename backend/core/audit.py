@@ -34,3 +34,35 @@ def audit(
         details=details,
         ip_address=client_ip(request),
     )
+
+
+# Audit only public editable values; never copy credentials or request bodies.
+EDITABLE_AUDIT_FIELDS = {
+    'CustomUser': ('username', 'email', 'first_name', 'last_name', 'phone_number', 'avatar_color', 'role', 'is_active', 'legacy_manager_id'),
+    'Player': ('first_name', 'last_name', 'position', 'jersey_number', 'team', 'status'),
+    'Team': ('local_name', 'team_name', 'slug', 'description', 'founded_year', 'status', 'accent_color'),
+    'Announcement': ('title', 'body', 'status'),
+}
+
+
+def edit_snapshot(instance):
+    values = {}
+    for field in EDITABLE_AUDIT_FIELDS.get(type(instance).__name__, ()):
+        if field == 'legacy_manager_id':
+            profile = getattr(instance, 'manager_profile', None)
+            value = profile.legacy_manager_id if profile else None
+        else:
+            value = getattr(instance, field)
+            display = getattr(instance, f'get_{field}_display', None)
+            if display:
+                value = display()
+            elif hasattr(value, 'pk'):
+                value = {'id': value.pk, 'label': str(value)}
+        values[field] = value
+    return values
+
+
+def edit_changes(before, instance):
+    after = edit_snapshot(instance)
+    return {field: {'before': value, 'after': after[field]}
+            for field, value in before.items() if value != after[field]}
