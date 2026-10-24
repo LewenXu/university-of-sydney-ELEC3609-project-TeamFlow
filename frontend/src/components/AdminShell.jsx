@@ -12,15 +12,9 @@ import {
   FiUserCheck,
   FiX,
 } from 'react-icons/fi'
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext.jsx'
 import InlineAlert from './InlineAlert.jsx'
-
 
 const navigation = [
   {
@@ -57,30 +51,12 @@ const navigation = [
 ]
 
 const titleMap = {
-  '/control': [
-    'Operations overview',
-    'Live platform health and activity',
-  ],
-  '/control/teams': [
-    'Team management',
-    'Clubs, status and manager ownership',
-  ],
-  '/control/players': [
-    'Player registry',
-    'Search, register and control roster status',
-  ],
-  '/control/users': [
-    'User accounts',
-    'Access, roles and account health',
-  ],
-  '/control/announcements': [
-    'Announcements',
-    'Publish updates to the supporter platform',
-  ],
-  '/control/audit': [
-    'Audit trail',
-    'Immutable record of privileged actions',
-  ],
+  '/control': ['Operations overview', 'Live platform health and activity'],
+  '/control/teams': ['Team management', 'Clubs, status and manager ownership'],
+  '/control/players': ['Player registry', 'Search, register and control roster status'],
+  '/control/users': ['User accounts', 'Access, roles and account health'],
+  '/control/announcements': ['Announcements', 'Publish updates to the supporter platform'],
+  '/control/audit': ['Audit trail', 'Immutable record of privileged actions'],
 }
 
 export default function AdminShell() {
@@ -92,16 +68,15 @@ export default function AdminShell() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const title = titleMap[location.pathname] || [
-    'Control panel',
-    'TeamFlow administration',
-  ]
+  const title = titleMap[location.pathname] || ['Control panel', 'TeamFlow administration']
 
   const today = new Intl.DateTimeFormat('en-AU', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-  }).format(new Date()).toUpperCase()
+  })
+    .format(new Date())
+    .toUpperCase()
 
   const signOut = async () => {
     if (loggingOut) return
@@ -123,9 +98,7 @@ export default function AdminShell() {
 
   return (
     <div className={`admin-shell ${collapsed ? 'collapsed' : ''}`}>
-      <aside
-        className={`admin-sidebar ${mobileOpen ? 'mobile-open' : ''}`}
-      >
+      <aside className={`admin-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="admin-brand">
           <span className="brand-mark">
             <i />
@@ -154,12 +127,7 @@ export default function AdminShell() {
           <small>OPERATIONS</small>
 
           {navigation.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => setMobileOpen(false)}
-            >
+            <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setMobileOpen(false)}>
               {item.icon}
               <span>{item.label}</span>
             </NavLink>
@@ -167,21 +135,14 @@ export default function AdminShell() {
 
           <small>SYSTEM</small>
 
-          <a
-            href="/api/health/"
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a href="/api/health/" target="_blank" rel="noreferrer">
             <FiSettings />
             <span>API health</span>
           </a>
         </nav>
 
         <div className="admin-profile">
-          <span
-            className="avatar"
-            style={{ '--avatar': user.avatar_color }}
-          >
+          <span className="avatar" style={{ '--avatar': user.avatar_color }}>
             {user.display_name.slice(0, 2).toUpperCase()}
           </span>
           <span>
@@ -234,10 +195,7 @@ export default function AdminShell() {
 
         <div className="admin-content">
           {logoutError && (
-            <InlineAlert
-              type="error"
-              onClose={() => setLogoutError('')}
-            >
+            <InlineAlert type="error" onClose={() => setLogoutError('')}>
               {logoutError}
             </InlineAlert>
           )}

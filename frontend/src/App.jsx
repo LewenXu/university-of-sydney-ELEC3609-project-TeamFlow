@@ -22,7 +22,6 @@ import Register from './pages/public/Register.jsx'
 import TeamDetail from './pages/public/TeamDetail.jsx'
 import UserDashboard from './pages/public/UserDashboard.jsx'
 
-
 export default function App() {
   return (
     <Routes>
@@ -32,18 +31,46 @@ export default function App() {
         <Route path="teams/:slug" element={<TeamDetail />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
-        <Route path="dashboard" element={<RequireSupporter><UserDashboard /></RequireSupporter>} />
-        <Route path="profile" element={<RequireSupporter><Profile /></RequireSupporter>} />
+        <Route
+          path="dashboard"
+          element={
+            <RequireSupporter>
+              <UserDashboard />
+            </RequireSupporter>
+          }
+        />
+        <Route
+          path="profile"
+          element={
+            <RequireSupporter>
+              <Profile />
+            </RequireSupporter>
+          }
+        />
       </Route>
 
-      <Route path="manager" element={<RequireManager><ManagerShell /></RequireManager>}>
+      <Route
+        path="manager"
+        element={
+          <RequireManager>
+            <ManagerShell />
+          </RequireManager>
+        }
+      >
         <Route index element={<ManagerDashboard />} />
         <Route path="roster" element={<RosterManagement />} />
         <Route path="assignment" element={<TeamAssignment />} />
       </Route>
 
       <Route path="control/login" element={<AdminLogin />} />
-      <Route path="control" element={<RequireAdmin><AdminShell /></RequireAdmin>}>
+      <Route
+        path="control"
+        element={
+          <RequireAdmin>
+            <AdminShell />
+          </RequireAdmin>
+        }
+      >
         <Route index element={<AdminDashboard />} />
         <Route path="teams" element={<AdminTeams />} />
         <Route path="players" element={<AdminPlayers />} />

@@ -1,7 +1,6 @@
 import { Component } from 'react'
 import LoadError from './LoadError.jsx'
 
-
 export default class AppErrorBoundary extends Component {
   state = { error: null }
 

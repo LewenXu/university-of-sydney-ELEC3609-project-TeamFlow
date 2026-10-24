@@ -1,6 +1,5 @@
 import InlineAlert from './InlineAlert.jsx'
 
-
 export default function RefreshError({ message, onRetry, loading = false }) {
   if (!message) return null
   return (

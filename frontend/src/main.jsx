@@ -9,7 +9,6 @@ import './styles/public.css'
 import './styles/portal.css'
 import './styles/admin.css'
 
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

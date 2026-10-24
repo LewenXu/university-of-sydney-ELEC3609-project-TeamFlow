@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-
 const focusableSelector = [
   'a[href]',
   'button:not([disabled])',
@@ -10,7 +9,13 @@ const focusableSelector = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-export default function AccessibleModal({ children, className = '', labelledBy, onClose, onSubmit }) {
+export default function AccessibleModal({
+  children,
+  className = '',
+  labelledBy,
+  onClose,
+  onSubmit,
+}) {
   const dialogRef = useRef(null)
 
   useEffect(() => {
@@ -51,7 +56,10 @@ export default function AccessibleModal({ children, className = '', labelledBy, 
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
       <form
         ref={dialogRef}
         className={`modal-card ${className}`.trim()}

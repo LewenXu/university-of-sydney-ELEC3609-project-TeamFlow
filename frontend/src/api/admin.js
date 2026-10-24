@@ -1,6 +1,5 @@
 import api from './client.js'
 
-
 export async function fetchTeamOptions(signal) {
   const teams = []
   let page = 1

@@ -1,6 +1,5 @@
 import { FiAlertTriangle, FiRefreshCw } from 'react-icons/fi'
 
-
 export default function LoadError({ message, onRetry }) {
   return (
     <div className="load-error" role="alert">
