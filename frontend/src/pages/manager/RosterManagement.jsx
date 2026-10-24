@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
-import { FiArrowRight, FiPlus, FiSearch, FiUserMinus, FiUsers, FiX } from 'react-icons/fi'
+import { FiArrowRight, FiPlus, FiSearch, FiUserMinus, FiEdit2, FiTrash2 } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
 import api, { ensureCsrf, errorMessage } from '../../api/client.js'
-import AccessibleModal from '../../components/AccessibleModal.jsx'
+import ManagerPlayerForm from '../../components/manager/ManagerPlayerForm.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import InlineAlert from '../../components/InlineAlert.jsx'
 import LoadError from '../../components/LoadError.jsx'
@@ -46,6 +46,8 @@ function SlotAssignment({ player, emptySlots, busy, onAssign }) {
 export default function RosterManagement() {
   const [query, setQuery] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [editingPlayer, setEditingPlayer] = useState(null)
+  const [formError, setFormError] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -76,19 +78,76 @@ export default function RosterManagement() {
     )
   }, [data, query])
 
-  const createPlayer = async (event) => {
+  const closeForm = () => {
+    if (busy) return
+    setShowForm(false)
+    setEditingPlayer(null)
+    setFormError('')
+    setForm(emptyForm)
+  }
+  const openForm = (player = null) => {
+    setEditingPlayer(player)
+    setForm(
+      player
+        ? {
+            first_name: player.first_name,
+            last_name: player.last_name,
+            position: player.position,
+            jersey_number: player.jersey_number ?? '',
+            status: player.status,
+          }
+        : emptyForm,
+    )
+    setFormError('')
+    setShowForm(true)
+  }
+  const savePlayer = async (event) => {
     event.preventDefault()
+    if (actionsDisabled) return
+    setBusy(true)
+    setNotice(null)
+    setFormError('')
+    try {
+      await ensureCsrf()
+      const values = {
+        ...form,
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
+        jersey_number: form.jersey_number === '' ? null : Number(form.jersey_number),
+      }
+      if (editingPlayer) await api.patch(`/manager/players/${editingPlayer.id}/`, values)
+      else await api.post('/manager/players/', values)
+      setForm(emptyForm)
+      setShowForm(false)
+      setEditingPlayer(null)
+      setNotice({
+        type: 'success',
+        text: editingPlayer ? 'Player details saved.' : 'Player signed and added to the waitlist.',
+      })
+      await refresh()
+    } catch (err) {
+      setFormError(errorMessage(err, 'The player could not be saved.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const deletePlayer = async (player) => {
+    if (
+      actionsDisabled ||
+      !window.confirm(
+        `Permanently delete ${player.full_name}? This removes their player record and active selection. To keep the player, use Return to waitlist instead.`,
+      )
+    )
+      return
     setBusy(true)
     setNotice(null)
     try {
       await ensureCsrf()
-      await api.post('/manager/players/', { ...form, jersey_number: form.jersey_number || null })
-      setForm(emptyForm)
-      setShowForm(false)
-      setNotice({ type: 'success', text: 'Player signed and added to the waitlist.' })
+      await api.delete(`/manager/players/${player.id}/`)
+      setNotice({ type: 'success', text: `${player.full_name} deleted.` })
       await refresh()
     } catch (err) {
-      setNotice({ type: 'error', text: errorMessage(err) })
+      setNotice({ type: 'error', text: errorMessage(err, 'The player could not be deleted.') })
     } finally {
       setBusy(false)
     }
@@ -161,11 +220,7 @@ export default function RosterManagement() {
           <h1>Roster & active five</h1>
           <p>Manage your complete squad and choose up to five active players.</p>
         </div>
-        <button
-          className="button primary"
-          onClick={() => setShowForm(true)}
-          disabled={actionsDisabled}
-        >
+        <button className="button primary" onClick={() => openForm()} disabled={actionsDisabled}>
           <FiPlus /> Sign player
         </button>
       </header>
@@ -279,7 +334,13 @@ export default function RosterManagement() {
               </div>
             ))
           ) : (
-            <div className="table-empty">No waitlisted players match your search.</div>
+            <div className="table-empty">
+              {query.trim()
+                ? 'No waitlisted players match your search.'
+                : data.all_players.length
+                  ? 'All signed players are in the active five.'
+                  : 'No players have been signed yet.'}
+            </div>
           )}
         </div>
       </section>
@@ -291,13 +352,14 @@ export default function RosterManagement() {
             <p>{data.all_players.length} players currently belong to your club.</p>
           </div>
         </div>
-        <div className="data-table roster-manager-table">
+        <div className="data-table roster-manager-table roster-crud-table">
           <div className="table-row table-head">
             <span>Player</span>
             <span>Position</span>
             <span>Jersey</span>
             <span>Selection</span>
             <span>Status</span>
+            <span>Actions</span>
           </div>
           {data.all_players.length ? (
             data.all_players.map((player) => (
@@ -313,6 +375,26 @@ export default function RosterManagement() {
                     {player.status.toLowerCase()}
                   </i>
                 </span>
+                <span className="roster-player-actions">
+                  <button
+                    type="button"
+                    className="small-action"
+                    aria-label={`Edit ${player.full_name}`}
+                    disabled={actionsDisabled}
+                    onClick={() => openForm(player)}
+                  >
+                    <FiEdit2 /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="small-action danger"
+                    aria-label={`Delete ${player.full_name}`}
+                    disabled={actionsDisabled}
+                    onClick={() => deletePlayer(player)}
+                  >
+                    <FiTrash2 /> Delete
+                  </button>
+                </span>
               </div>
             ))
           ) : (
@@ -321,83 +403,16 @@ export default function RosterManagement() {
         </div>
       </section>
       {showForm && (
-        <AccessibleModal
-          labelledBy="sign-player-title"
-          onClose={() => !busy && setShowForm(false)}
-          onSubmit={createPlayer}
-        >
-          <button
-            type="button"
-            className="modal-close"
-            aria-label="Close dialog"
-            disabled={actionsDisabled}
-            onClick={() => setShowForm(false)}
-          >
-            <FiX />
-          </button>
-          <span className="eyebrow">NEW SIGNING</span>
-          <h2 id="sign-player-title">Add player to waitlist</h2>
-          <p>
-            New players start Active and stay signed when moved between the waitlist and active
-            five.
-          </p>
-          {notice?.type === 'error' && <InlineAlert type="error">{notice.text}</InlineAlert>}
-          <div className="form-grid">
-            <label>
-              First name
-              <input
-                required
-                maxLength="80"
-                value={form.first_name}
-                onChange={(event) => setForm({ ...form, first_name: event.target.value })}
-              />
-            </label>
-            <label>
-              Last name
-              <input
-                required
-                maxLength="80"
-                value={form.last_name}
-                onChange={(event) => setForm({ ...form, last_name: event.target.value })}
-              />
-            </label>
-            <label>
-              Position
-              <select
-                value={form.position}
-                onChange={(event) => setForm({ ...form, position: event.target.value })}
-              >
-                {['Fullback', 'Wing', 'Centre', 'Halfback', 'Forward'].map((position) => (
-                  <option key={position}>{position}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Jersey number
-              <input
-                type="number"
-                step="1"
-                min="1"
-                max="99"
-                value={form.jersey_number}
-                onChange={(event) => setForm({ ...form, jersey_number: event.target.value })}
-              />
-            </label>
-          </div>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button subtle"
-              onClick={() => setShowForm(false)}
-              disabled={actionsDisabled}
-            >
-              Cancel
-            </button>
-            <button className="button primary" disabled={actionsDisabled}>
-              <FiPlus /> {busy ? 'Signing…' : 'Sign player'}
-            </button>
-          </div>
-        </AccessibleModal>
+        <ManagerPlayerForm
+          player={editingPlayer}
+          form={form}
+          error={formError}
+          busy={busy}
+          disabled={actionsDisabled}
+          onClose={closeForm}
+          onSubmit={savePlayer}
+          onChange={(field, value) => setForm((current) => ({ ...current, [field]: value }))}
+        />
       )}
     </div>
   )
