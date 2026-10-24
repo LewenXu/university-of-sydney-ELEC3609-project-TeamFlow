@@ -61,11 +61,9 @@ export default function UserDialog({
             <button type="button" className="button subtle" onClick={onClose}>
               Close
             </button>
-            {form.role !== 'ADMIN' && (
-              <button type="button" className="button admin-primary" onClick={onEdit}>
-                <FiEdit2 /> Edit account
-              </button>
-            )}
+            <button type="button" className="button admin-primary" onClick={onEdit}>
+              <FiEdit2 /> Edit account
+            </button>
           </div>
         </>
       ) : (
@@ -73,7 +71,7 @@ export default function UserDialog({
           <p>
             {dialog.mode === 'create'
               ? 'Create a supporter or manager account.'
-              : 'Update the account’s personal details.'}
+              : 'Update the account’s personal details and role.'}
           </p>
           <div className="form-grid">
             {dialog.mode === 'create' && (
@@ -144,33 +142,42 @@ export default function UserDialog({
                 <span>{form.avatar_color}</span>
               </div>
             </label>
+            <label>
+              Role
+              <select
+                name="role"
+                disabled={actionsDisabled}
+                value={form.role}
+                onChange={(event) => onRoleChange(event.target.value)}
+              >
+                <option value="USER">Supporter</option>
+                <option value="MANAGER">Manager</option>
+                {dialog.mode === 'edit' && <option value="ADMIN">Administrator</option>}
+              </select>
+            </label>
+            {form.role === 'MANAGER' && (
+              <label>
+                Legacy manager ID
+                <input
+                  name="legacy_manager_id"
+                  readOnly={dialog.mode === 'edit' && dialog.user.role === 'MANAGER'}
+                  required
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={form.legacy_manager_id}
+                  onChange={onChange}
+                />
+              </label>
+            )}
+            {dialog.mode === 'edit' && (
+              <p className="form-hint form-span">
+                Role changes sign the account out. Switching a manager to another role removes their
+                team appointment; the team and players are retained.
+              </p>
+            )}
             {dialog.mode === 'create' && (
               <>
-                <label>
-                  Role
-                  <select
-                    name="role"
-                    value={form.role}
-                    onChange={(event) => onRoleChange(event.target.value)}
-                  >
-                    <option value="USER">Supporter</option>
-                    <option value="MANAGER">Manager</option>
-                  </select>
-                </label>
-                {form.role === 'MANAGER' && (
-                  <label>
-                    Legacy manager ID
-                    <input
-                      name="legacy_manager_id"
-                      required
-                      type="number"
-                      step="1"
-                      min="1"
-                      value={form.legacy_manager_id}
-                      onChange={onChange}
-                    />
-                  </label>
-                )}
                 <label>
                   Password
                   <input

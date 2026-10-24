@@ -87,12 +87,32 @@ the same transaction and recheck the current appointment before writing.
 | Resource | Endpoints |
 | --- | --- |
 | Dashboard | `GET /api/admin/dashboard/` |
-| Users | `GET/POST /api/admin/users/`, `GET/PATCH /api/admin/users/{id}/` (Supporter/Manager only) |
+| Users | `GET/POST /api/admin/users/`, `GET/PATCH /api/admin/users/{id}/` (website accounts; excludes superusers) |
 | Teams | `GET/POST /api/admin/teams/`, `GET/PATCH/DELETE /api/admin/teams/{id}/` |
 | Managers | `GET /api/admin/managers/`, `POST /api/admin/managers/{id}/assignment/` |
 | Players | `GET/POST /api/admin/players/`, `PATCH/DELETE /api/admin/players/{id}/` |
 | Announcements | `GET/POST /api/admin/announcements/`, `PATCH/DELETE /api/admin/announcements/{id}/` |
 | Audit | `GET /api/admin/audit/` |
+
+Account PATCH supports `USER`, `MANAGER` and `ADMIN`. Manager access requires
+a unique positive `legacy_manager_id` within the existing login-ID bounds;
+new managers start without a team. Existing manager IDs cannot be renamed
+here. Leaving Manager deletes the profile/appointment while retaining the
+account, favourites, team, players and existing lineup.
+
+Website administrator access uses `role=ADMIN` and `is_staff=True`, without
+granting `is_superuser`. Switching away clears the staff flag. Website admins
+remain visible/editable in the directory; developer superusers are excluded.
+The acting administrator cannot change their own role or deactivate their
+own account. Admin account rows are locked in a consistent order and the
+acting account's authority is rechecked inside the update transaction.
+
+Role/profile/staff changes, old-session revocation and audit insertion
+commit together. Unchanged roles preserve sessions; invalid role/ID input
+rejects the entire update. A changed account must sign in again, using the
+control-centre login for ADMIN and the public login for USER/MANAGER.
+Create account continues to create supporters/managers; Administrator
+access is granted by editing an existing account or through trusted setup.
 
 Admin list endpoints support `page`, `page_size` and resource-specific filters. Announcement lists accept `status=DRAFT|PUBLISHED|ARCHIVED`. Creating a manager account requires `legacy_manager_id`. Responses use:
 

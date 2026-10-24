@@ -1,5 +1,34 @@
 # Testing and Verification
 
+## Administrator Account Role Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-admin-account-roles`.
+
+- Complete installed Google Chrome suite: 83/83 passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  The Administrator role-edit screenshot was visually inspected.
+- All 324 backend tests passed, including 16 role-transition cases covering
+  supporter/manager/admin transitions, staff flags without superuser grants,
+  manager ID validation, retained club data, old-session revocation,
+  unchanged-session preservation, audit rollback and conflicting IDs.
+- Administrator cases verify control-centre access, manager-profile cleanup,
+  demotion to Manager/Supporter, self-change rejection, superuser exclusion
+  and rejection of stale acting-administrator authority inside the transaction.
+- Existing assertions were updated for the intended behaviour: website
+  administrators are now visible/editable, ADMIN promotion is allowed,
+  superuser grants remain ignored, and self-deactivation is rejected.
+- Four targeted installed Google Chrome cases passed with no retries,
+  including Administrator promotion, control-centre login, subsequent edit
+  back to Manager and revocation of the previous administrator session.
+  Existing Manager/Supporter, duplicate-ID and refresh-retry cases also pass.
+- ESLint, production build, formatting check and all four CSV unit tests
+  passed. Django checks passed and no migrations were detected.
+- Backend coverage was not remeasured. Chromium and Firefox were not rerun.
+
+The duplicate-ID race case injects a rival record after field validation;
+it is not a new multi-process concurrency test. Browser fixtures use the
+runner's disposable database.
+
 ## Manager Player CRUD Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-manager-player-crud`.

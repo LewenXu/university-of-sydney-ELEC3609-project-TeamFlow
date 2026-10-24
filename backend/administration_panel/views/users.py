@@ -23,9 +23,11 @@ class AdminUserListView(APIView):
     def get(self, request):
         queryset = (
             CustomUser.objects.filter(
+                is_superuser=False,
                 role__in=[
                     CustomUser.Role.USER,
                     CustomUser.Role.MANAGER,
+                    CustomUser.Role.ADMIN,
                 ],
             )
             .select_related("manager_profile")
@@ -75,22 +77,31 @@ class AdminUserDetailView(APIView):
             CustomUser.objects.select_related("manager_profile")
             .filter(
                 pk=user_id,
+                is_superuser=False,
                 role__in=[
                     CustomUser.Role.USER,
                     CustomUser.Role.MANAGER,
+                    CustomUser.Role.ADMIN,
                 ],
             )
             .first()
         )
         if not user:
             return Response(
-                {"detail": "Supporter or manager account not found."},
+                {"detail": "Account not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(UserSerializer(user).data)
 
     @transaction.atomic
     def patch(self, request, user_id):
+        # Serialize privileged-account changes and recheck the acting admin
+        # before locking the target; all account updates share this order.
+        admins = list(CustomUser.objects.select_for_update().filter(
+            role=CustomUser.Role.ADMIN,
+        ).order_by("pk"))
+        if not any(actor.pk == request.user.pk and actor.is_active and actor.is_staff for actor in admins):
+            return Response({"detail": "An active administrator account is required."}, status=403)
         user = CustomUser.objects.select_for_update().filter(
             pk=user_id,
         ).first()
@@ -99,25 +110,21 @@ class AdminUserDetailView(APIView):
                 {"detail": "User not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        if user.role not in [
-            CustomUser.Role.USER,
-            CustomUser.Role.MANAGER,
-        ]:
-            return Response(
-                {
-                    "detail": (
-                        "Only supporter and manager accounts "
-                        "can be managed here."
-                    ),
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        if user.is_superuser:
+            return Response({"detail": "Superuser accounts are managed outside this panel."}, status=403)
         serializer = AdminUserUpdateSerializer(
             user,
             data=request.data,
             partial=True,
         )
         serializer.is_valid(raise_exception=True)
+        next_role = serializer.validated_data.get("role", user.role)
+        next_active = serializer.validated_data.get("is_active", user.is_active)
+        if user.pk == request.user.pk and (next_role != user.role or not next_active):
+            return Response({"detail": "Use another administrator to change your role or deactivate your account."}, status=400)
+        if user.role == CustomUser.Role.ADMIN and (next_role != user.role or not next_active):
+            if not any(actor.pk != user.pk and actor.is_active and actor.is_staff for actor in admins):
+                return Response({"detail": "At least one active administrator must remain."}, status=400)
         user = serializer.save()
         audit(
             request,

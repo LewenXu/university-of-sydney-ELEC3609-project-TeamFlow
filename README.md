@@ -46,15 +46,21 @@ for implementation and acceptance evidence.
 - Use an independent `/control/login` entry point and role-protected APIs.
 - View operational metrics, roster distribution, account roles,
   and recent activity.
-- View and edit Supporter and Manager accounts and teams.
+- View and edit website accounts and teams.
+- Switch existing accounts between Supporter, Manager and Administrator.
+  Manager access requires a unique manager ID. Leaving Manager removes the
+  appointment while retaining the team and players. Role changes require
+  the account to sign in again.
 - Assign, atomically replace, or remove manager appointments.
 - Manage players and announcements through the limited custom panel.
 - Filter and paginate records.
 - Export an audit page as CSV.
 - Review append-only audit records for privileged mutations.
 
-Administrator accounts are provisioned through trusted management
-commands rather than managed through the public registration interface.
+Website administrator access can be granted to an existing account through
+Edit account, or provisioned through trusted management commands. Public
+registration cannot grant administrator access. Developer superuser accounts
+remain outside the website panel.
 
 ## Architecture
 

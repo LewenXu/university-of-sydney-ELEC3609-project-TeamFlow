@@ -331,3 +331,25 @@ transaction. Model lifecycle hooks remove incompatible active slots after
 status changes; deletion cascades to the active slot. The view includes its
 audit write in the mutation transaction. These edit/delete features extend
 the manager tools; Return to waitlist retains its original non-deleting role.
+
+
+### Administrator account role transitions
+
+`UserDialog` exposes Supporter/Manager choices for creation and additionally
+Administrator when editing an existing account. Promotion requests collect a manager ID; existing manager IDs
+are displayed read-only. A confirmation explains session revocation and,
+when leaving Manager, appointment removal. The existing preserve-data refresh flow
+keeps a successful update separate from a failed directory reload.
+
+`AdminUserUpdateSerializer` validates the target role and manager-ID rules,
+then rechecks current state under the account lock. Promotion saves the new
+role and creates an unassigned manager profile. Leaving Manager locks the assigned
+team/profile, removes the profile, and then changes the account role,
+respecting model invariants and preserving team/player/lineup records.
+All old login sessions are revoked only when the role changes. The existing
+view transaction includes audit insertion, so failed audit writes roll back
+the role, profile, appointment and session changes together. Website administrator transitions synchronize `is_staff` without granting
+superuser access. Non-superuser administrators remain listed and editable.
+Before target-account updates, the view locks administrator rows in primary
+key order and rechecks the acting account's authority. Self-demotion and
+self-deactivation are rejected; superusers remain outside the website panel.

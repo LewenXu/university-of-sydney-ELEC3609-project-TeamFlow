@@ -100,6 +100,15 @@ export default function AdminUsers() {
   }
   const save = async (event) => {
     event.preventDefault()
+    if (actionsDisabled) return
+    if (
+      dialog.mode === 'edit' &&
+      form.role !== dialog.user.role &&
+      !window.confirm(
+        `Switch this account to ${form.role === 'ADMIN' ? 'Administrator' : form.role === 'MANAGER' ? 'Manager' : 'Supporter'}? Existing sessions will be revoked. Any manager appointment will be removed when leaving the Manager role; the team and players are retained.`,
+      )
+    )
+      return
     setBusy(true)
     setFormError('')
     setNotice(null)
@@ -111,12 +120,18 @@ export default function AdminUsers() {
         else delete body.legacy_manager_id
         await api.post('/admin/users/', body)
       } else {
-        const { first_name, last_name, phone_number, avatar_color } = form
+        const { first_name, last_name, phone_number, avatar_color, role } = form
+        const roleFields =
+          role === 'MANAGER' && dialog.user.role !== 'MANAGER'
+            ? { legacy_manager_id: Number(form.legacy_manager_id) }
+            : {}
         await api.patch(`/admin/users/${dialog.user.id}/`, {
           first_name,
           last_name,
           phone_number,
           avatar_color,
+          role,
+          ...roleFields,
         })
       }
       setDialog(null)
@@ -143,6 +158,7 @@ export default function AdminUsers() {
             ['', 'All accounts'],
             ['USER', 'Supporters'],
             ['MANAGER', 'Managers'],
+            ['ADMIN', 'Administrators'],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -187,9 +203,10 @@ export default function AdminUsers() {
             value={filters.role}
             onChange={(event) => setFilters({ ...filters, role: event.target.value, page: 1 })}
           >
-            <option value="">Supporters and managers</option>
+            <option value="">All roles</option>
             <option value="USER">Supporter</option>
             <option value="MANAGER">Manager</option>
+            <option value="ADMIN">Administrator</option>
           </select>
           <select
             aria-label="Filter account status"
@@ -259,16 +276,16 @@ export default function AdminUsers() {
                 >
                   <FiEye /> View
                 </button>
+                <button
+                  className="small-action"
+                  aria-label={`Edit ${user.display_name}`}
+                  onClick={() => openUser(user, 'edit')}
+                  disabled={actionsDisabled}
+                >
+                  <FiEdit2 /> Edit
+                </button>
                 {user.role !== 'ADMIN' && (
                   <>
-                    <button
-                      className="small-action"
-                      aria-label={`Edit ${user.display_name}`}
-                      onClick={() => openUser(user, 'edit')}
-                      disabled={actionsDisabled}
-                    >
-                      <FiEdit2 /> Edit
-                    </button>
                     <button
                       className={user.is_active ? 'small-action danger' : 'small-action'}
                       onClick={() => toggle(user)}
@@ -308,7 +325,16 @@ export default function AdminUsers() {
           onSubmit={save}
           onChange={update}
           onEdit={() => setDialog({ ...dialog, mode: 'edit' })}
-          onRoleChange={(role) => setForm({ ...form, role, legacy_manager_id: '' })}
+          onRoleChange={(role) =>
+            setForm({
+              ...form,
+              role,
+              legacy_manager_id:
+                role === 'MANAGER' && dialog.user?.role === 'MANAGER'
+                  ? dialog.user.legacy_manager_id
+                  : '',
+            })
+          }
         />
       )}
     </div>
