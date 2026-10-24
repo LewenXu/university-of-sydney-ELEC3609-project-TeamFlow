@@ -110,3 +110,31 @@ class LeagueService:
             raise ValidationError("The selected player does not belong to your team.")
         ActiveSlot.objects.filter(player=player).delete()
         return player
+
+    @staticmethod
+    @transaction.atomic
+    def update_player(manager, player_id, validated_data):
+        locked_manager = LeagueService._assigned_manager(manager)
+        player = Player.objects.select_for_update().filter(
+            pk=player_id, team=locked_manager.team,
+        ).first()
+        if player is None:
+            raise ValidationError("The selected player does not belong to your team.")
+        allowed = {"first_name", "last_name", "position_id", "jersey_number", "status_id"}
+        for field, value in validated_data.items():
+            if field not in allowed:
+                raise ValidationError("This player field cannot be changed here.")
+            setattr(player, field, value)
+        player.save()
+        return player
+
+    @staticmethod
+    @transaction.atomic
+    def delete_player(manager, player_id):
+        locked_manager = LeagueService._assigned_manager(manager)
+        player = Player.objects.select_for_update().filter(
+            pk=player_id, team=locked_manager.team,
+        ).first()
+        if player is None:
+            raise ValidationError("The selected player does not belong to your team.")
+        player.delete()

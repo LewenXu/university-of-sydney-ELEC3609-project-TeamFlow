@@ -1,5 +1,29 @@
 # Testing and Verification
 
+## Manager Player CRUD Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-manager-player-crud`.
+
+- Complete installed Google Chrome suite: 79/79 passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  The manager editor and roster-action screenshots were visually inspected.
+- All 308 backend tests passed, including 12 new cases for manager player
+  CRUD, invalid input, optional jersey clearing, status/slot integrity,
+  foreign/free-agent/missing players, ownership overrides, inactive and
+  absent assignments, roles, stale appointment checks and audit rollback.
+- Four targeted installed Google Chrome cases passed without retries:
+  signing/reading/editing/deleting an active player, edit-failure retention
+  and Escape cancellation, and failed post-write refresh after update/delete.
+- The active-player case temporarily returns an existing player to the
+  waitlist, assigns the test player and restores the original selection in
+  cleanup. All test data uses a disposable database.
+- Browser tests check persisted fields after reload, inactive-player slot
+  cleanup, delete cancellation/confirmation, cleared optional values,
+  retained input on validation error and exactly one write after read failure.
+- Frontend ESLint, build, format check and four CSV unit tests passed.
+  Django system checks passed and no migrations were detected.
+- Backend coverage was not remeasured. Chromium and Firefox were not rerun.
+
 ## Modern Web Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-modern-web`, based on the

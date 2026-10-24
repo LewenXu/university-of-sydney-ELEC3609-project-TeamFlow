@@ -66,8 +66,21 @@ upstream request or bypass the shared refresh lease.
 | POST | `/api/manager/team/` | `assign` only while unassigned, or `withdraw` |
 | GET | `/api/manager/roster/` | Five slots, waitlist and full roster |
 | POST | `/api/manager/players/` | Sign player into waitlist |
+| GET | `/api/manager/players/{id}/` | Read an own-team player |
+| PATCH | `/api/manager/players/{id}/` | Edit own-team name, position, jersey number or status |
+| DELETE | `/api/manager/players/{id}/` | Permanently delete own-team player and its active slot |
 | POST | `/api/manager/lineup/` | Allocate ACTIVE own-team player with no slot to an empty slot 1–5 |
 | POST | `/api/manager/players/{id}/waitlist/` | Remove slot only; preserve player |
+
+Manager player detail endpoints are restricted to players currently belonging
+to the manager's active club. Foreign, unassigned and missing players return
+404. PATCH accepts `first_name`, `last_name`, `position`, `jersey_number`
+(including null) and `status`; `team`, `team_id` and `id` overrides are rejected.
+Status values are ACTIVE, INJURED, SUSPENDED and RELEASED. Changing an active
+player to another status removes their active slot while keeping the signed
+player. DELETE removes the player record; the existing waitlist operation
+only removes their selection. Updates and deletes include audit insertion in
+the same transaction and recheck the current appointment before writing.
 
 ## Administrator control panel
 

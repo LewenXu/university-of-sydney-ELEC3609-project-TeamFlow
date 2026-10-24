@@ -312,3 +312,22 @@ retain the previously displayed conditions. Requests are cancelled on
 unmount; slow weather does not block home data or club navigation. Retry
 respects backend cache/lease/cooldown decisions and cannot force duplicate
 upstream calls.
+
+
+### Manager player CRUD
+
+The complete roster exposes edit/delete controls for every signed player,
+including players in the active five. `components/manager/ManagerPlayerForm`
+shares signing/editing presentation while `RosterManagement` owns mutation
+state and requests. Validation failures retain input and focus their error
+inside the dialog. Confirmed writes use the existing preserve-data refresh
+flow, so read failure cannot repeat a successful update or delete.
+
+`ManagerPlayerDetailView` scopes reads to the manager's active club.
+`ManagerPlayerWriteSerializer` reuses player-field validation and excludes
+ownership controls. `LeagueService.update_player` and `delete_player`
+recheck the active manager/appointment and lock the current player inside a
+transaction. Model lifecycle hooks remove incompatible active slots after
+status changes; deletion cascades to the active slot. The view includes its
+audit write in the mutation transaction. These edit/delete features extend
+the manager tools; Return to waitlist retains its original non-deleting role.

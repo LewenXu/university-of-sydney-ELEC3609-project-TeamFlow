@@ -33,6 +33,9 @@ for implementation and acceptance evidence.
 - Claim an eligible team only while unassigned.
 - Withdraw from an appointment before choosing another team.
 - Sign players to a team waiting list.
+- View and edit own-team player names, positions, jersey numbers and squad status.
+- Permanently delete an own-team player after confirmation; returning a
+  player to the waitlist remains a separate action that keeps the record.
 - Assign eligible players to empty slots among five starting positions.
 - Receive conflict feedback without overwriting the existing lineup.
 - Return a player to the waiting list without deleting the player or
