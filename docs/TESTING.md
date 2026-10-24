@@ -1,5 +1,37 @@
 # Testing and Verification
 
+## AJAX Refresh Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-ajax`.
+
+- Added 13 browser regression cases in `e2e/ajax-refresh.spec.js`.
+  Targeted Chrome execution passed all 13 with `--retries=0`.
+- Complete installed Google Chrome suite: 53/53 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+  Chromium and Firefox were not rerun for this change.
+- Team, player, account and announcement creation are tested against both
+  server and network failures during the subsequent list GET. Each case
+  checks the success notice, closed form, stale-data warning, disabled
+  mutation controls, retry during a continuing outage, recovery and a
+  single POST with no main-frame navigation.
+- Manager signing covers both read-failure types while retaining the
+  visible roster. Manager withdrawal checks backend state after the
+  completed write and recovers the appointment display without a repeat
+  POST. Temporary appointment changes are restored by the test.
+- Manager-option tests verify no refetch during team filtering/paging,
+  refresh after assignment/withdrawal, removal and restoration of eligible
+  manager options, and retrying a failed manager read without repeating a
+  successful team read.
+- Frontend ESLint, production build and all four existing CSV unit tests
+  passed.
+- All 290 backend tests passed. Backend source/schema are unchanged;
+  backend coverage was not remeasured for this frontend change.
+
+These tests use a disposable database; read outages are simulated through
+browser interception and write requests reach the real backend. Existing
+initial-load and roster-retry cases remain part of the browser suite.
+Older verification records below apply to their stated revisions.
+
 ## Administrator Panel Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-admin-panel`.

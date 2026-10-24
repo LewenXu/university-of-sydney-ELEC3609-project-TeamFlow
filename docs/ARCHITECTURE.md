@@ -33,6 +33,33 @@ The React SPA is split by user intent instead of sharing one overloaded screen:
 
 The manager and administrator shells are intentionally distinct. An administrator cannot authenticate through the public login API.
 
+### AJAX loading and post-write refresh
+
+`useApiResource` exposes separate operations for initial/retry loading and
+post-write refresh. Initial load failures retain the existing full-page
+error/retry flow. A failed post-write refresh keeps the last successful
+payload and reports a separate `refreshError`, preserving the confirmed
+mutation-success notice.
+
+Administrator teams, players, accounts and announcements, plus manager
+roster and appointment screens, display a shared refresh warning. The
+warning labels displayed data as potentially out of date; mutation
+controls are disabled while loading or until a successful read replaces
+the stale snapshot. Its refresh button repeats only reads, never the
+completed create/update/delete/appointment operation. These read failures
+do not get reported as failed writes or reopen a submitted form.
+
+Team rows and manager options load independently. Filtering or paging
+teams reloads only team rows. Assignment/replacement/withdrawal, removal
+of a managed team, and a managed team's non-ACTIVE transition refresh both
+resources. A failed dependency can be retried without refetching the
+resource that already succeeded. Player team options are likewise loaded
+independently using the complete paginated loader introduced earlier.
+
+Manager roster reads now use the same cancellation and retry helper;
+HTTP 409 still represents the existing no-active-team state. Public and
+read-only pages retain their existing initial-load error handling.
+
 ## Backend modules and responsibilities
 
 The API modules are grouped by business area. URL files import endpoint

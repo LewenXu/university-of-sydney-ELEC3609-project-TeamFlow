@@ -6,22 +6,31 @@ export default function useApiResource(request, fallbackMessage) {
   const activeRequest = useRef(null)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (preserveData = false) => {
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
     setLoading(true)
     setError('')
+    setRefreshError('')
 
     try {
       const payload = await request(controller.signal)
-      if (!controller.signal.aborted) setData(payload)
+      if (!controller.signal.aborted) {
+        setData(payload)
+        return true
+      }
     } catch (err) {
       if (!isCanceled(err) && !controller.signal.aborted) {
-        setData(null)
-        setError(errorMessage(err, fallbackMessage))
+        if (preserveData) {
+          setRefreshError(errorMessage(err, fallbackMessage))
+        } else {
+          setData(null)
+          setError(errorMessage(err, fallbackMessage))
+        }
       }
     } finally {
       if (activeRequest.current === controller) {
@@ -29,7 +38,13 @@ export default function useApiResource(request, fallbackMessage) {
         setLoading(false)
       }
     }
+    return false
   }, [fallbackMessage, request])
+
+  // Event handlers deliberately discard click events instead of treating
+  // them as refresh options or AbortSignals.
+  const retry = useCallback(() => load(), [load])
+  const refresh = useCallback(() => load(true), [load])
 
   useEffect(() => {
     load()
@@ -39,5 +54,5 @@ export default function useApiResource(request, fallbackMessage) {
     }
   }, [load])
 
-  return { data, error, loading, retry: load, setData }
+  return { data, error, refreshError, loading, retry, refresh, setData }
 }
