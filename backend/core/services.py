@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from .audit import edit_changes, edit_snapshot
 from .models import ActiveSlot, CustomUser, ManagerProfile, Player, Team
 
 
@@ -114,19 +115,25 @@ class LeagueService:
     @staticmethod
     @transaction.atomic
     def update_player(manager, player_id, validated_data):
+        """Return (player, changes) from one locked read/update operation.
+
+        The HTTP caller records the audit inside its outer transaction, so an
+        audit failure also rolls back this update and any active-slot cleanup.
+        """
         locked_manager = LeagueService._assigned_manager(manager)
         player = Player.objects.select_for_update().filter(
             pk=player_id, team=locked_manager.team,
         ).first()
         if player is None:
             raise ValidationError("The selected player does not belong to your team.")
+        before = edit_snapshot(player)
         allowed = {"first_name", "last_name", "position_id", "jersey_number", "status_id"}
         for field, value in validated_data.items():
             if field not in allowed:
                 raise ValidationError("This player field cannot be changed here.")
             setattr(player, field, value)
         player.save()
-        return player
+        return player, edit_changes(before, player)
 
     @staticmethod
     @transaction.atomic

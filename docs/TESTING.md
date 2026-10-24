@@ -1,5 +1,23 @@
 # Testing and Verification
 
+## Backend Service Boundaries — 2026-10-24
+
+Verified on `fix/fix-backend-service-boundaries`.
+
+- All 341 backend tests passed, including five new service/transaction cases.
+- New tests verify profile audit failure rolls back changed fields, successful
+  profile writes retain audit evidence, session-revocation failure rolls back
+  role/profile creation, disallowed service fields are rejected, and player
+  updates return accurate changes after one appointment check and slot cleanup.
+- Eight installed Chrome role-change and manager-player CRUD cases passed
+  without retries against the runner's disposable database.
+- Existing role-transition, manager-ID conflict, permission, session revocation
+  and audit rollback tests remain passing after moving account writes to a
+  domain service.
+- Django checks and whitespace checks passed. No migrations were detected.
+- This backend refactor did not rerun the complete browser suite or remeasure
+  coverage. No frontend source changed.
+
 ## Complete Audit CSV Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-audit-csv-export`.

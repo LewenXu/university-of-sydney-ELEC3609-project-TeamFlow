@@ -367,3 +367,24 @@ superuser access. Non-superuser administrators remain listed and editable.
 Before target-account updates, the view locks administrator rows in primary
 key order and rechecks the acting account's authority. Self-demotion and
 self-deactivation are rejected; superusers remain outside the website panel.
+
+
+### Backend write boundaries
+
+`LeagueService.update_player()` owns the manager/team/player lock order and
+captures before/after values from the locked player. It returns `(player,
+changes)`; the manager view performs no private service calls or duplicate
+player locking. Its outer transaction keeps the write, slot cleanup and audit
+entry atomic.
+
+`AccountService` in `core/account_services.py` owns account role transitions,
+manager-profile creation/removal, appointment cleanup and session revocation.
+`AdminUserUpdateSerializer` parses and validates HTTP input and translates
+Django domain validation errors into DRF errors. The service revalidates against
+locked state, enforces its editable-field allowlist and handles manager-ID
+conflicts after rolling back its savepoint. Administrator authorization,
+self-change protection and last-administrator checks remain in the panel view.
+
+Supporter profile PATCH locks the current account and saves the profile and
+its audit entry in one transaction. A failed audit cannot leave a successful
+profile write behind a failed HTTP request.
