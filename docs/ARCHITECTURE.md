@@ -243,3 +243,48 @@ and CRLF row separators. Formula-like cell prefixes (including leading
 whitespace followed by `=`, `+`, `-` or `@`, and initial tab/newline controls)
 receive an apostrophe text prefix. Ordinary names and Unicode are preserved.
 This export remains scoped to the current audit page.
+
+
+### Frontend source organization and accessibility
+
+JavaScript, JSX and CSS under `frontend/src` share the pinned Prettier
+configuration in `frontend/.prettierrc.json`. Run `npm run format` to apply
+it and `npm run format:check` to verify it. Stylesheets retain their existing
+selectors, declaration order and media-query structure; this change formats
+them without a visual redesign.
+
+`components/admin/TeamForm.jsx`, `PlayerForm.jsx`, `UserDialog.jsx` and
+`ManagerAssignmentDialog.jsx` render the administrator dialogs. Their parent
+pages own requests, mutation/refresh state and form values. The dialogs
+receive values and callbacks and continue to use `AccessibleModal` for focus
+containment, Escape handling and focus restoration. API operations remain in
+the parent pages, so extracting markup does not introduce duplicate requests.
+
+The team, player, account and audit lists retain their CSS grid layout and
+expose ARIA table, row, columnheader and cell roles. Search and filter controls
+have explicit accessible names, including the public club-directory search.
+These roles describe tables with interactive controls; they do not introduce
+a keyboard-managed ARIA grid.
+
+
+### Optional weather resilience and observation time
+
+`core/external_api.py` validates persisted snapshots through the same
+field/type boundary as incoming provider data. Invalid cache contents are
+ignored and replaced only after a valid fetch. HTTP protocol failures,
+including truncated response reads, use the existing stale/unavailable
+fallback and failure cooldown. Programmer and database errors are not
+blanket-caught as provider outages.
+
+Weather responses distinguish `observed_at` (the provider's observation)
+from `fetched_at` (local snapshot save time) and `expires_at` (cache TTL).
+Naive provider timestamps use Australia/Sydney, matching the outgoing
+request, and receive the appropriate daylight-saving offset.
+
+`components/MatchdayWeather.jsx` owns its independent request through
+`useApiResource`. It displays the observation in Sydney time, labels stale
+conditions, and offers a retry when stale or unavailable. Failed refreshes
+retain the previously displayed conditions. Requests are cancelled on
+unmount; slow weather does not block home data or club navigation. Retry
+respects backend cache/lease/cooldown decisions and cannot force duplicate
+upstream calls.

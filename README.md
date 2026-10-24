@@ -125,7 +125,10 @@ activated virtual environment.
 
 The weather integration uses `certifi` with Python's standard-library
 `ssl.create_default_context()` to verify the provider's HTTPS certificate.
-Certificate verification remains enabled.
+Certificate verification remains enabled. Invalid stored snapshots and
+incomplete provider responses fall back safely. The homepage shows the
+observation time in Sydney time and offers a retry for stale or unavailable
+conditions; retries respect the shared cache and failure cooldown.
 
 Other transitive Python dependencies are resolved by pip from these
 packages' dependency requirements.
@@ -164,6 +167,7 @@ Development and verification dependencies:
 | eslint-plugin-react-hooks | ^5.2.0 | 5.2.0 | React Hooks lint rules |
 | eslint-plugin-react-refresh | ^0.4.20 | 0.4.26 | React Refresh lint rules |
 | globals | ^16.4.0 | 16.5.0 | Environment global definitions for ESLint |
+| prettier | 3.9.10 | 3.9.10 | Consistent JavaScript, JSX and CSS source formatting |
 | vite | ^7.1.6 | 7.3.6 | Development server and production build |
 
 When dependencies change, update these tables from the dependency
@@ -373,9 +377,15 @@ cd frontend
 npm ci
 npm audit
 npm audit --omit=dev
+npm run format:check
 npm run lint
 npm run build
 ```
+
+Use `npm run format` in `frontend` to format JavaScript, JSX and CSS under
+`src`. The committed Prettier configuration uses two-space indentation,
+single quotes, no statement semicolons and a 100-character target line width.
+`npm run format:check` verifies the same files without changing them.
 
 ### Browser acceptance tests
 

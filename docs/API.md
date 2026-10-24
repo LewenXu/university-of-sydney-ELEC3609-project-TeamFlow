@@ -32,6 +32,32 @@ Registration requires first/last names, a unique username and email, and matchin
 
 The legacy `/favourites/{team_id}/toggle/` alias uses the same explicit POST-add / DELETE-remove semantics; repeated POST never removes a relationship. Public home returns every ACTIVE team, and public team detail returns 404 for non-ACTIVE teams.
 
+### Weather response and failure behaviour
+
+`GET /api/weather/` calls Open-Meteo only through Django. A valid fresh
+snapshot is reused; a database lease coordinates refreshes and a short
+cooldown limits repeated calls after provider failures. Existing snapshots
+are validated before serving them. Invalid cache data triggers a refresh
+and is never used as fallback.
+
+A successful or stale response includes `available: true`, `current`,
+`units`, `location`, provider `attribution`, and the following metadata:
+
+| Field | Meaning |
+| --- | --- |
+| `observed_at` | Provider observation time as an ISO timestamp with a timezone offset; provider-local timestamps are interpreted in Australia/Sydney, including daylight saving |
+| `fetched_at` | Time the last valid snapshot was saved locally |
+| `expires_at` | Cache freshness deadline, independent of observation time |
+| `cached` | Whether this response reuses a snapshot rather than publishing a newly fetched result |
+| `stale` | Whether the snapshot has passed its local cache freshness deadline |
+
+Timeouts, transport/protocol errors and invalid provider data return a
+valid old snapshot with `stale: true` when possible. Without usable cache,
+the endpoint returns HTTP 200 with `available: false` and a safe message;
+it does not expose provider exception details. A user retry is another GET
+and respects both the cache and failure cooldown; it does not force an
+upstream request or bypass the shared refresh lease.
+
 ## Manager workspace
 
 | Method | Endpoint | Purpose |

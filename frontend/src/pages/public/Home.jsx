@@ -1,18 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
-import {
-  FiArrowRight,
-  FiCheckCircle,
-  FiCloudRain,
-  FiGlobe,
-  FiRefreshCw,
-  FiShield,
-  FiThermometer,
-  FiUsers,
-  FiWind,
-  FiZap,
-} from 'react-icons/fi'
+import MatchdayWeather from '../../components/MatchdayWeather.jsx'
+import { useCallback } from 'react'
+import { FiArrowRight, FiCheckCircle, FiGlobe, FiShield, FiUsers, FiZap } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
-import api, { isCanceled } from '../../api/client.js'
+import api from '../../api/client.js'
 import LoadError from '../../components/LoadError.jsx'
 import PageLoader from '../../components/PageLoader.jsx'
 import TeamCard from '../../components/TeamCard.jsx'
@@ -27,27 +17,6 @@ export default function Home() {
     requestHome,
     'The league homepage could not be loaded.',
   )
-  const [weather, setWeather] = useState(null)
-  const [weatherLoading, setWeatherLoading] = useState(true)
-
-  const requestWeather = useCallback(async (signal) => {
-    setWeatherLoading(true)
-    try {
-      const { data: payload } = await api.get('/weather/', { signal })
-      setWeather(payload)
-    } catch (err) {
-      if (!isCanceled(err))
-        setWeather({ available: false, message: 'Match-day weather is temporarily unavailable.' })
-    } finally {
-      if (!signal?.aborted) setWeatherLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    requestWeather(controller.signal)
-    return () => controller.abort()
-  }, [requestWeather])
 
   if (error)
     return (
@@ -157,90 +126,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section-wrap weather-section" aria-labelledby="weather-title">
-        <div className="weather-heading">
-          <div>
-            <span className="eyebrow">MATCH-DAY CONDITIONS</span>
-            <h2 id="weather-title">Plan with live Sydney weather</h2>
-            <p>
-              Current conditions come from an external service and are cached so the league stays
-              responsive during provider outages.
-            </p>
-          </div>
-          {weather?.attribution && (
-            <a href={weather.attribution.url} target="_blank" rel="noreferrer">
-              {weather.attribution.label}
-            </a>
-          )}
-        </div>
-        {!weather ? (
-          <div className="weather-card loading" role="status">
-            Loading current conditions…
-          </div>
-        ) : weather.available ? (
-          <div className="weather-card">
-            <div className="weather-summary">
-              <FiThermometer />
-              <span>
-                <strong>
-                  {weather.current.temperature_2m}
-                  {weather.units.temperature_2m}
-                </strong>
-                <small>
-                  Feels like {weather.current.apparent_temperature}
-                  {weather.units.apparent_temperature}
-                </small>
-              </span>
-            </div>
-            <div>
-              <FiCloudRain />
-              <span>
-                <strong>
-                  {weather.current.precipitation} {weather.units.precipitation}
-                </strong>
-                <small>Current precipitation</small>
-              </span>
-            </div>
-            <div>
-              <FiWind />
-              <span>
-                <strong>
-                  {weather.current.wind_speed_10m} {weather.units.wind_speed_10m}
-                </strong>
-                <small>Wind speed</small>
-              </span>
-            </div>
-            <div className="weather-source">
-              <span>{weather.location}</span>
-              <small>
-                {weather.stale
-                  ? 'Last known conditions · provider refresh pending'
-                  : weather.cached
-                    ? 'Cached current conditions'
-                    : 'Fresh provider response'}
-              </small>
-            </div>
-          </div>
-        ) : (
-          <div className="weather-card unavailable" role="status">
-            <div>
-              <FiCloudRain />
-              <span>
-                <strong>Weather temporarily unavailable</strong>
-                <small>{weather.message}</small>
-              </span>
-            </div>
-            <button
-              type="button"
-              className="button subtle"
-              disabled={weatherLoading}
-              onClick={() => requestWeather()}
-            >
-              <FiRefreshCw /> {weatherLoading ? 'Retrying…' : 'Retry weather'}
-            </button>
-          </div>
-        )}
-      </section>
+      <MatchdayWeather />
 
       <section className="section-wrap featured-section">
         <div className="section-heading split">
