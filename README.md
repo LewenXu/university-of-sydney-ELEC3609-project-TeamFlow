@@ -340,7 +340,8 @@ exists.
 
 ## Demo accounts
 
-The seed command creates local demonstration accounts.
+The seed command creates local demonstration accounts. Credentials are
+documented here and are not displayed on the sign-in pages.
 `--reset-passwords` also restores the passwords below for existing
 demo users.
 
