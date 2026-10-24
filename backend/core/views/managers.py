@@ -8,8 +8,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api.errors import validation_error_response
-from core.audit import audit, edit_changes, edit_snapshot
-from core.models import ManagerProfile, Player, Team
+from core.audit import audit
+from core.models import ManagerProfile, Team
 from core.permissions import IsManager
 from core.queries import active_slot_queryset, player_directory_queryset, team_queryset
 from core.serializers.fields import parse_positive_integer, validate_object_payload
@@ -268,15 +268,11 @@ class ManagerPlayerDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
-                # Preserve the service's manager/team/player lock order.
-                LeagueService._assigned_manager(manager)
-                locked_player = Player.objects.select_for_update().get(pk=player_id)
-                before = edit_snapshot(locked_player)
-                player = LeagueService.update_player(
+                player, changes = LeagueService.update_player(
                     manager, player_id, serializer.validated_data,
                 )
                 audit(request, "MANAGER_PLAYER_UPDATE", "PLAYER", player.id,
-                      team_id=player.team_id, changes=edit_changes(before, player))
+                      team_id=player.team_id, changes=changes)
         except DjangoValidationError as exc:
             return validation_error_response(exc)
         return Response(PlayerSerializer(player).data)

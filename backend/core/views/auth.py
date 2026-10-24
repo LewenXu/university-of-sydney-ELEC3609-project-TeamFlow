@@ -1,5 +1,7 @@
 """Auth views for the league application."""
 
+from django.db import transaction
+
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -217,9 +219,11 @@ class CurrentUserView(APIView):
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
+    @transaction.atomic
     def patch(self, request):
+        user = CustomUser.objects.select_for_update().get(pk=request.user.pk)
         serializer = UserSerializer(
-            request.user,
+            user,
             data=request.data,
             partial=True,
         )

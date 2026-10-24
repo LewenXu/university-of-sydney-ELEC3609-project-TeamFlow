@@ -1,11 +1,13 @@
 """Users serializers for the league application."""
 
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from core.auth_utils import MAX_LEGACY_MANAGER_ID
-from core.models import CustomUser, ManagerProfile, Team
+from core.models import CustomUser, ManagerProfile
+from core.account_services import AccountService
 from core.serializers.fields import EnumNameField, NormalizedUsernameField
 
 
@@ -218,65 +220,18 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        role = attrs.get("role", self.instance.role)
-        if role not in CustomUser.Role.values:
-            raise serializers.ValidationError({"role": "Choose Supporter, Manager or Administrator."})
-        manager_id = attrs.get("legacy_manager_id")
-        if role != CustomUser.Role.MANAGER and manager_id is not None:
-            raise serializers.ValidationError({
-                "legacy_manager_id": "Only managers can have a manager ID.",
-            })
-        if role == CustomUser.Role.MANAGER:
-            profile = ManagerProfile.objects.filter(user_id=self.instance.pk).first()
-            if profile:
-                if manager_id is not None and manager_id != profile.legacy_manager_id:
-                    raise serializers.ValidationError({
-                        "legacy_manager_id": "An existing manager ID cannot be changed here.",
-                    })
-            elif manager_id is None:
-                raise serializers.ValidationError({
-                    "legacy_manager_id": "A manager ID is required when switching to Manager.",
-                })
-            elif ManagerProfile.objects.filter(legacy_manager_id=manager_id).exists():
-                raise serializers.ValidationError({
-                    "legacy_manager_id": "A manager with this ID already exists.",
-                })
-        return attrs
+        try:
+            return AccountService.validate_update(self.instance, attrs)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.message_dict)
 
     def update(self, instance, validated_data):
-        data = dict(validated_data)
-        manager_id = data.pop("legacy_manager_id", None)
         try:
-            with transaction.atomic():
-                user = CustomUser.objects.select_for_update().get(pk=instance.pk)
-                # Revalidate the current role/profile after obtaining the user lock.
-                self.instance = user
-                self.validate(validated_data)
-                next_role = data.get("role", user.role)
-                changed = next_role != user.role
-                if changed and next_role != CustomUser.Role.MANAGER:
-                    profile = ManagerProfile.objects.filter(user_id=user.pk).first()
-                    if profile:
-                        if profile.team_id:
-                            Team.objects.select_for_update().get(pk=profile.team_id)
-                        ManagerProfile.objects.select_for_update().get(pk=profile.pk).delete()
-                if changed:
-                    data["is_staff"] = next_role == CustomUser.Role.ADMIN
-                user = super().update(user, data)
-                if changed and next_role == CustomUser.Role.MANAGER:
-                    ManagerProfile.objects.create(user=user, legacy_manager_id=manager_id)
-                if changed:
-                    from core.auth_utils import revoke_user_sessions
-                    revoke_user_sessions(user)
-                return user
-        except IntegrityError:
-            if manager_id is not None and ManagerProfile.objects.filter(
-                legacy_manager_id=manager_id,
-            ).exists():
-                raise serializers.ValidationError({
-                    "legacy_manager_id": "A manager with this ID already exists.",
-                })
-            raise
+            return AccountService.update_account(instance.pk, validated_data)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(
+                error.message_dict if hasattr(error, 'message_dict') else error.messages,
+            )
 
 
 class AdminUserCreateSerializer(serializers.ModelSerializer):
