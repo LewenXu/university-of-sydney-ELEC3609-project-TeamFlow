@@ -1,19 +1,20 @@
 """Managers views for the league application."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api.errors import validation_error_response
-from core.audit import audit
-from core.models import ManagerProfile, Team
+from core.audit import audit, edit_changes, edit_snapshot
+from core.models import ManagerProfile, Player, Team
 from core.permissions import IsManager
 from core.queries import active_slot_queryset, player_directory_queryset, team_queryset
 from core.serializers.fields import parse_positive_integer, validate_object_payload
 from core.serializers.managers import ManagerSerializer
-from core.serializers.players import PlayerSerializer
+from core.serializers.players import ManagerPlayerWriteSerializer, PlayerSerializer
 from core.serializers.teams import TeamSerializer
 from core.services import LeagueService
 
@@ -244,3 +245,50 @@ class ManagerReturnWaitlistView(APIView):
         return Response({
             "message": f"{player} returned to the waitlist.",
         })
+
+
+class ManagerPlayerDetailView(APIView):
+    permission_classes = [IsManager]
+
+    def _player(self, manager, player_id):
+        return get_object_or_404(
+            player_directory_queryset(), pk=player_id,
+            team_id=manager.team_id, team__status=Team.Status.ACTIVE,
+        )
+
+    def get(self, request, player_id):
+        manager = ManagerProfile.objects.get(user=request.user)
+        return Response(PlayerSerializer(self._player(manager, player_id)).data)
+
+    def patch(self, request, player_id):
+        manager = ManagerProfile.objects.get(user=request.user)
+        serializer = ManagerPlayerWriteSerializer(
+            self._player(manager, player_id), data=request.data, partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                # Preserve the service's manager/team/player lock order.
+                LeagueService._assigned_manager(manager)
+                locked_player = Player.objects.select_for_update().get(pk=player_id)
+                before = edit_snapshot(locked_player)
+                player = LeagueService.update_player(
+                    manager, player_id, serializer.validated_data,
+                )
+                audit(request, "MANAGER_PLAYER_UPDATE", "PLAYER", player.id,
+                      team_id=player.team_id, changes=edit_changes(before, player))
+        except DjangoValidationError as exc:
+            return validation_error_response(exc)
+        return Response(PlayerSerializer(player).data)
+
+    def delete(self, request, player_id):
+        manager = ManagerProfile.objects.get(user=request.user)
+        player = self._player(manager, player_id)
+        try:
+            with transaction.atomic():
+                LeagueService.delete_player(manager, player_id)
+                audit(request, "MANAGER_PLAYER_DELETE", "PLAYER", player_id,
+                      team_id=player.team_id)
+        except DjangoValidationError as exc:
+            return validation_error_response(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)

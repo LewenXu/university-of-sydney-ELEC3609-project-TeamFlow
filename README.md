@@ -33,6 +33,9 @@ for implementation and acceptance evidence.
 - Claim an eligible team only while unassigned.
 - Withdraw from an appointment before choosing another team.
 - Sign players to a team waiting list.
+- View and edit own-team player names, positions, jersey numbers and squad status.
+- Permanently delete an own-team player after confirmation; returning a
+  player to the waitlist remains a separate action that keeps the record.
 - Assign eligible players to empty slots among five starting positions.
 - Receive conflict feedback without overwriting the existing lineup.
 - Return a player to the waiting list without deleting the player or
@@ -43,15 +46,21 @@ for implementation and acceptance evidence.
 - Use an independent `/control/login` entry point and role-protected APIs.
 - View operational metrics, roster distribution, account roles,
   and recent activity.
-- View and edit Supporter and Manager accounts and teams.
+- View and edit website accounts and teams.
+- Switch existing accounts between Supporter, Manager and Administrator.
+  Manager access requires a unique manager ID. Leaving Manager removes the
+  appointment while retaining the team and players. Role changes require
+  the account to sign in again.
 - Assign, atomically replace, or remove manager appointments.
 - Manage players and announcements through the limited custom panel.
 - Filter and paginate records.
-- Export an audit page as CSV.
+- Export all audit records, filtered results or the current page as CSV, including complete structured details and recorded before/after changes.
 - Review append-only audit records for privileged mutations.
 
-Administrator accounts are provisioned through trusted management
-commands rather than managed through the public registration interface.
+Website administrator access can be granted to an existing account through
+Edit account, or provisioned through trusted management commands. Public
+registration cannot grant administrator access. Developer superuser accounts
+remain outside the website panel.
 
 ## Architecture
 
@@ -63,6 +72,10 @@ commands rather than managed through the public registration interface.
 | Authentication | SimpleJWT in HttpOnly cookies, revocable login sessions, CSRF, role permissions, shared throttling, temporary lockout |
 | Interoperability | JSON REST, XML league feed, SOAP XML envelope, Open-Meteo integration |
 | Operations | Custom administration interface, audit records, health endpoint, Docker, Nginx, Gunicorn |
+
+Frontend pages load on demand through React lazy imports and a shared
+loading boundary. Public club search debounces input, cancels superseded
+requests and distinguishes empty results from loading/refresh failures.
 
 The main directories are:
 
@@ -125,7 +138,10 @@ activated virtual environment.
 
 The weather integration uses `certifi` with Python's standard-library
 `ssl.create_default_context()` to verify the provider's HTTPS certificate.
-Certificate verification remains enabled.
+Certificate verification remains enabled. Invalid stored snapshots and
+incomplete provider responses fall back safely. The homepage shows the
+observation time in Sydney time and offers a retry for stale or unavailable
+conditions; retries respect the shared cache and failure cooldown.
 
 Other transitive Python dependencies are resolved by pip from these
 packages' dependency requirements.
@@ -164,6 +180,7 @@ Development and verification dependencies:
 | eslint-plugin-react-hooks | ^5.2.0 | 5.2.0 | React Hooks lint rules |
 | eslint-plugin-react-refresh | ^0.4.20 | 0.4.26 | React Refresh lint rules |
 | globals | ^16.4.0 | 16.5.0 | Environment global definitions for ESLint |
+| prettier | 3.9.10 | 3.9.10 | Consistent JavaScript, JSX and CSS source formatting |
 | vite | ^7.1.6 | 7.3.6 | Development server and production build |
 
 When dependencies change, update these tables from the dependency
@@ -329,7 +346,8 @@ exists.
 
 ## Demo accounts
 
-The seed command creates local demonstration accounts.
+The seed command creates local demonstration accounts. Credentials are
+documented here and are not displayed on the sign-in pages.
 `--reset-passwords` also restores the passwords below for existing
 demo users.
 
@@ -373,9 +391,15 @@ cd frontend
 npm ci
 npm audit
 npm audit --omit=dev
+npm run format:check
 npm run lint
 npm run build
 ```
+
+Use `npm run format` in `frontend` to format JavaScript, JSX and CSS under
+`src`. The committed Prettier configuration uses two-space indentation,
+single quotes, no statement semicolons and a 100-character target line width.
+`npm run format:check` verifies the same files without changing them.
 
 ### Browser acceptance tests
 

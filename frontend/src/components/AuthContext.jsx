@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import api, { ensureCsrf, isCanceled } from '../api/client.js'
 
-
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
@@ -43,7 +42,9 @@ export function AuthProvider({ children }) {
       if (error.response?.status === 401) {
         setUser(null)
       } else {
-        setSessionError('We could not verify your session. Please check your connection and try again.')
+        setSessionError(
+          'We could not verify your session. Please check your connection and try again.',
+        )
       }
       return null
     } finally {
@@ -63,20 +64,26 @@ export function AuthProvider({ children }) {
     }
   }, [refreshUser])
 
-  const login = useCallback(async (identifier, password, admin = false) => {
-    await ensureCsrf()
-    const endpoint = admin ? '/admin/auth/login/' : '/auth/login/'
-    const { data } = await api.post(endpoint, { identifier, password })
-    updateUser(data)
-    return data
-  }, [updateUser])
+  const login = useCallback(
+    async (identifier, password, admin = false) => {
+      await ensureCsrf()
+      const endpoint = admin ? '/admin/auth/login/' : '/auth/login/'
+      const { data } = await api.post(endpoint, { identifier, password })
+      updateUser(data)
+      return data
+    },
+    [updateUser],
+  )
 
-  const register = useCallback(async (payload) => {
-    await ensureCsrf()
-    const { data } = await api.post('/auth/register/', payload)
-    updateUser(data)
-    return data
-  }, [updateUser])
+  const register = useCallback(
+    async (payload) => {
+      await ensureCsrf()
+      const { data } = await api.post('/auth/register/', payload)
+      updateUser(data)
+      return data
+    },
+    [updateUser],
+  )
 
   const logout = useCallback(async () => {
     const response = await api.post('/auth/logout/', null, {

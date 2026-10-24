@@ -1,5 +1,211 @@
 # Testing and Verification
 
+## Complete Audit CSV Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-audit-csv-export`.
+
+- All 336 backend tests passed, including twelve new CSV/audit cases covering all
+  records beyond one page, ignored list filters, complete nested JSON details,
+  Unicode and CSV escaping, formula prefixes, permission checks, empty exports,
+  insert cutoffs and bounded query count.
+- Five installed Google Chrome administrator-hardening cases passed with no
+  retries against a disposable database. The real CSV download contains every
+  audit record even while the visible list is filtered to zero records. Its
+  filename, BOM, headers, row count and structured details were checked.
+- Filtered and current-page CSV scopes match the shared list filters and
+  pagination. Tests check actual account/team before-and-after values, omit
+  unchanged fields, and reject invalid export scopes.
+- Browser checks verify compact JSON changes with single-line ellipsis and selected CSV scope/filter
+  parameters, and cover failed export retry, disabled duplicate requests
+  during download, and the existing multi-page team selector cases.
+- The export button screenshot was visually inspected. ESLint, production
+  build, formatting check and whitespace checks passed.
+- The complete browser suite and spreadsheet desktop applications were not
+  rerun for this change.
+
+## Administrator Account Role Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-admin-account-roles`.
+
+- Complete installed Google Chrome suite: 83/83 passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  The Administrator role-edit screenshot was visually inspected.
+- All 324 backend tests passed, including 16 role-transition cases covering
+  supporter/manager/admin transitions, staff flags without superuser grants,
+  manager ID validation, retained club data, old-session revocation,
+  unchanged-session preservation, audit rollback and conflicting IDs.
+- Administrator cases verify control-centre access, manager-profile cleanup,
+  demotion to Manager/Supporter, self-change rejection, superuser exclusion
+  and rejection of stale acting-administrator authority inside the transaction.
+- Existing assertions were updated for the intended behaviour: website
+  administrators are now visible/editable, ADMIN promotion is allowed,
+  superuser grants remain ignored, and self-deactivation is rejected.
+- Four targeted installed Google Chrome cases passed with no retries,
+  including Administrator promotion, control-centre login, subsequent edit
+  back to Manager and revocation of the previous administrator session.
+  Existing Manager/Supporter, duplicate-ID and refresh-retry cases also pass.
+- ESLint, production build, formatting check and all four CSV unit tests
+  passed. Django checks passed and no migrations were detected.
+- Backend coverage was not remeasured. Chromium and Firefox were not rerun.
+
+The duplicate-ID race case injects a rival record after field validation;
+it is not a new multi-process concurrency test. Browser fixtures use the
+runner's disposable database.
+
+## Manager Player CRUD Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-manager-player-crud`.
+
+- Complete installed Google Chrome suite: 79/79 passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  The manager editor and roster-action screenshots were visually inspected.
+- All 308 backend tests passed, including 12 new cases for manager player
+  CRUD, invalid input, optional jersey clearing, status/slot integrity,
+  foreign/free-agent/missing players, ownership overrides, inactive and
+  absent assignments, roles, stale appointment checks and audit rollback.
+- Four targeted installed Google Chrome cases passed without retries:
+  signing/reading/editing/deleting an active player, edit-failure retention
+  and Escape cancellation, and failed post-write refresh after update/delete.
+- The active-player case temporarily returns an existing player to the
+  waitlist, assigns the test player and restores the original selection in
+  cleanup. All test data uses a disposable database.
+- Browser tests check persisted fields after reload, inactive-player slot
+  cleanup, delete cancellation/confirmation, cleared optional values,
+  retained input on validation error and exactly one write after read failure.
+- Frontend ESLint, build, format check and four CSV unit tests passed.
+  Django system checks passed and no migrations were detected.
+- Backend coverage was not remeasured. Chromium and Firefox were not rerun.
+
+## Modern Web Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-modern-web`, based on the
+committed external API integration revision.
+
+- Complete installed Google Chrome suite: 75/75 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+- Nine targeted Google Chrome cases in `e2e/modern-web.spec.js` passed with
+  `--retries=0` after adding a pathname key to the suspense boundary.
+  The initial delayed-navigation assertion exposed retention of the old
+  page during a transition; the updated boundary now shows a loader while
+  keeping public navigation visible.
+- Module tests verify on-demand public page imports, no automatic loading
+  of administrator/manager pages on the homepage, recoverable module-load
+  failure, and anonymous redirects before protected page modules render.
+- Directory tests cover debounced typing, hiding mismatched old results,
+  cancellation with late responses, network/server errors and retry,
+  retained data after refresh failure, navigation-free refresh recovery,
+  and successful empty results followed by clearing search.
+- Frontend ESLint, production build, formatting check and all four CSV
+  unit tests passed. No runtime dependency was added.
+- The production build emits 18 page chunks plus shared chunks. The entry
+  JavaScript is 320.54 kB (102.62 kB gzip), compared with 414.64 kB
+  (122.57 kB gzip) in the preceding revision. These are entry-file sizes,
+  not total homepage transfer sizes or browser timing measurements;
+  opening a page also loads its page/shared chunks. Stylesheets remain
+  in the shared entry CSS.
+- Backend source/schema are unchanged; backend tests and coverage were
+  not rerun. Chromium and Firefox were not rerun for this revision.
+
+Module-request interception runs against the Vite development server.
+The production split is confirmed by build output; production-browser
+performance was not benchmarked.
+
+## External API Integration Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-external-api-integration`, based
+on the committed CSS/JavaScript refactor.
+
+- Complete installed Google Chrome suite: 66/66 passed with `--retries=0`
+  against a disposable database; spawned services stopped successfully.
+  Cached and stale-weather screenshots were visually inspected.
+- All 296 backend tests passed. The targeted weather suite passed 44/44,
+  including six new tests with subcases in `test_weather_resilience.py`.
+- Provider protocol errors are injected during connection and response
+  reading, with and without a valid stale snapshot. Tests verify safe HTTP
+  200 fallback, preservation of valid cache, failure cooldown and continued
+  availability of home data.
+- Cache tests cover malformed fresh data, valid replacement, an unavailable
+  provider, an active competing lease and valid legacy data without units.
+  Invalid JSON payload contents are never exposed as usable weather.
+- Observation timestamps are verified for Sydney daylight-saving and
+  standard-time offsets and for provider timestamps with explicit offsets.
+  Warm-cache reads preserve observation time without another provider call.
+- Five targeted Google Chrome tests passed with no retries. They cover
+  cached observation/attribution display, stale refresh recovery after
+  server/network failure, delayed weather with working club navigation,
+  and a safe unavailable response followed by retry.
+- Browser tests use America/New_York as the visitor timezone and verify
+  display in Australia/Sydney. Refresh-failure tests retain observations
+  and recover without another home-data GET or main-frame navigation.
+- Frontend ESLint, production build, formatting check and all four CSV
+  unit tests passed. Django system checks passed and no migrations were
+  detected. Backend coverage was not remeasured.
+
+Provider faults and browser weather responses are deterministic test
+fixtures; these tests do not establish live provider uptime. Chromium and
+Firefox were not rerun for this revision.
+
+## CSS and JavaScript Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-css-and-javascript`, based on
+`fix/fix-ajax`.
+
+- Complete installed Google Chrome suite: 61/61 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+  Chromium and Firefox were not rerun for this change.
+- Eight new cases in `e2e/frontend-structure.spec.js` also passed in a
+  targeted run. Four verify named filters, table headers/cells and column
+  alignment at 1280 and 1440 pixels; four verify focus containment,
+  Shift+Tab/Tab wrapping, Escape and focus restoration for the extracted
+  team, player, account and manager-appointment dialogs.
+- Screenshots were generated for all four tables at both desktop widths;
+  team/player at 1280, account at 1440 and audit at 1280 were visually
+  inspected. Existing horizontal table scrolling is retained.
+- Prettier check, ESLint, production build and all four CSV unit tests
+  passed. `git diff --check` passed.
+- A comparison with Prettier applied to the branch base confirmed that
+  36 existing source files, including all four CSS files, contain only
+  formatter output. Structural/accessibility edits affect five existing
+  pages and four new dialog components.
+- Backend source/schema are unchanged. Backend tests and coverage were
+  not rerun for this frontend-only revision.
+
+The existing full-suite CRUD, validation, retry and session cases exercise
+the dialogs after extraction. These browser checks do not constitute a
+complete screen-reader audit or mobile-device verification.
+
+## AJAX Refresh Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-ajax`.
+
+- Added 13 browser regression cases in `e2e/ajax-refresh.spec.js`.
+  Targeted Chrome execution passed all 13 with `--retries=0`.
+- Complete installed Google Chrome suite: 53/53 passed with `--retries=0`
+  against a disposable database. Spawned services stopped successfully.
+  Chromium and Firefox were not rerun for this change.
+- Team, player, account and announcement creation are tested against both
+  server and network failures during the subsequent list GET. Each case
+  checks the success notice, closed form, stale-data warning, disabled
+  mutation controls, retry during a continuing outage, recovery and a
+  single POST with no main-frame navigation.
+- Manager signing covers both read-failure types while retaining the
+  visible roster. Manager withdrawal checks backend state after the
+  completed write and recovers the appointment display without a repeat
+  POST. Temporary appointment changes are restored by the test.
+- Manager-option tests verify no refetch during team filtering/paging,
+  refresh after assignment/withdrawal, removal and restoration of eligible
+  manager options, and retrying a failed manager read without repeating a
+  successful team read.
+- Frontend ESLint, production build and all four existing CSV unit tests
+  passed.
+- All 290 backend tests passed. Backend source/schema are unchanged;
+  backend coverage was not remeasured for this frontend change.
+
+These tests use a disposable database; read outages are simulated through
+browser interception and write requests reach the real backend. Existing
+initial-load and roster-retry cases remain part of the browser suite.
+Older verification records below apply to their stated revisions.
+
 ## Administrator Panel Verification — 2026-10-24
 
 Verified working tree on branch `fix/fix-admin-panel`.

@@ -6,6 +6,7 @@ from .views.announcements import (
 )
 from .views.audit import (
     AdminAuditListView,
+    AdminAuditExportView,
 )
 from .views.auth import (
     AdminLoginView,
@@ -46,5 +47,6 @@ urlpatterns = [
     path("players/<int:player_id>/", AdminPlayerDetailView.as_view(), name="player-detail"),
     path("announcements/", AdminAnnouncementListView.as_view(), name="announcements"),
     path("announcements/<int:announcement_id>/", AdminAnnouncementDetailView.as_view(), name="announcement-detail"),
+    path("audit/export/", AdminAuditExportView.as_view(), name="audit-export"),
     path("audit/", AdminAuditListView.as_view(), name="audit"),
 ]

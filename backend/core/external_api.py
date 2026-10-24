@@ -3,9 +3,11 @@ import math
 import ssl
 import uuid
 from datetime import datetime, timedelta
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
 import certifi
 from django.conf import settings
@@ -54,10 +56,25 @@ class MatchdayWeatherService:
 
     @classmethod
     def _snapshot(cls):
-        return ExternalApiSnapshot.objects.filter(
+        snapshot = ExternalApiSnapshot.objects.filter(
             provider=cls.PROVIDER,
             cache_key=cls.CACHE_KEY,
         ).first()
+
+        if snapshot is None or not isinstance(snapshot.payload, dict):
+            return None
+
+        # Persisted JSON may come from an older version or a damaged import.
+        # Apply the provider boundary before trusting it as a safe fallback.
+        try:
+            snapshot.payload = cls._validate_document({
+                "current": snapshot.payload.get("current"),
+                "current_units": snapshot.payload.get("units", {}),
+            })
+        except ExternalWeatherError:
+            return None
+
+        return snapshot
 
     @classmethod
     def _fallback(cls, *, cached=True):
@@ -251,6 +268,7 @@ class MatchdayWeatherService:
             TimeoutError,
             OSError,
             ValueError,
+            HTTPException,
         ) as exc:
             raise ExternalWeatherError(
                 "Weather provider request failed."
@@ -377,12 +395,18 @@ class MatchdayWeatherService:
 
     @classmethod
     def _response(cls, snapshot, *, cached, stale):
+        observed_at = datetime.fromisoformat(snapshot.payload["current"]["time"])
+        if observed_at.tzinfo is None:
+            # The provider request explicitly selects Australia/Sydney.
+            observed_at = observed_at.replace(tzinfo=ZoneInfo("Australia/Sydney"))
+
         return {
             "available": True,
             "provider": "Open-Meteo",
             "location": cls.LOCATION,
             "cached": cached,
             "stale": stale,
+            "observed_at": observed_at.isoformat(),
             "fetched_at": snapshot.updated_at,
             "expires_at": snapshot.expires_at,
             "current": snapshot.payload["current"],

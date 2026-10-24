@@ -89,21 +89,103 @@ test('failure on a later team page shows a retry instead of incomplete options',
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Team', exact: true }).locator('option[value="101"]')).toHaveText('Last team option')
 })
 
-test('audit page CSV quotes content and neutralizes formula-like actor text', async ({ page }) => {
-  await adminLogin(page)
-  await page.route('**/api/admin/audit/**', (route) => route.fulfill({ json: {
-    results: [
-      { id: 1, created_at: '2026-10-24T00:00:00Z', actor_name: '=SUM(1,2)', action: 'ADMIN_PLAYER_UPDATE', entity_type: 'PLAYER', entity_id: '1', ip_address: '127.0.0.1', details: {} },
-      { id: 2, created_at: '2026-10-24T00:00:00Z', actor_name: 'Chen, "Tingrui"', action: 'ADMIN_PLAYER_UPDATE', entity_type: 'PLAYER', entity_id: '2', ip_address: null, details: {} },
-    ], count: 2, page: 1, total_pages: 1,
-  } }))
+test('audit export downloads every real record and details despite list filters', async ({ page }) => {
+  const csrf = await adminLogin(page)
+  const headers = { 'X-CSRFToken': csrf || '' }
+  for (let index = 0; index < 22; index += 1) {
+    const created = await page.request.post('/api/admin/teams/', {
+      headers, data: { local_name: 'CSV 中文', team_name: `Export ${index}`, status: 'ACTIVE', accent_color: '#123abc' },
+    })
+    expect(created.status()).toBe(201)
+    const team = await created.json()
+    expect((await page.request.delete(`/api/admin/teams/${team.id}/`, { headers })).status()).toBe(204)
+  }
+  const listing = await (await page.request.get('/api/admin/audit/?page_size=100')).json()
+  expect(listing.count).toBeGreaterThan(20)
   await page.goto('/control/audit')
+  await page.getByRole('textbox', { name: 'Search audit log' }).fill('no-matching-audit-record')
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByText('0 records', { exact: true })).toBeVisible()
   const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export page CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const download = await downloading
-  expect(download.suggestedFilename()).toBe('teamflow-audit-page-1.csv')
+  expect(download.suggestedFilename()).toBe('teamflow-audit-all.csv')
   const content = await readFile(await download.path(), 'utf8')
-  expect(content).toContain('"\'=SUM(1,2)"')
-  expect(content).toContain('"Chen, ""Tingrui"""')
-  expect(content).toContain('"Timestamp","Actor","Action","Entity","Entity ID","IP address"\r\n')
+  expect(content.startsWith('\ufeff')).toBe(true)
+  expect(content).toContain('"Timestamp","Actor","Action","Entity","Entity ID","Details","IP address"\r\n')
+  expect(content.split('\r\n').filter(Boolean).length).toBe(listing.count + 1)
+  const withDetails = listing.results.find((event) => Object.keys(event.details).length > 0)
+  expect(withDetails).toBeTruthy()
+  expect(content).toContain(JSON.stringify(withDetails.details).replaceAll('"', '""'))
+  await page.screenshot({ path: 'test-results-chrome/audit-export-all.png', fullPage: true })
+})
+
+test('audit export failure offers retry and disables duplicate downloads while busy', async ({ page }) => {
+  await adminLogin(page)
+  let attempts = 0
+  let release
+  await page.route('**/api/admin/audit/export/**', async (route) => {
+    attempts += 1
+    if (attempts === 1) {
+      await route.fulfill({ status: 503, body: 'Unavailable' })
+    } else {
+      await new Promise((resolve) => { release = resolve })
+      await route.fulfill({ contentType: 'text/csv', body: '"Details"\r\n"{}"\r\n' })
+    }
+  })
+  await page.goto('/control/audit')
+  let downloads = 0
+  page.on('download', () => { downloads += 1 })
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('could not be exported')
+  expect(downloads).toBe(0)
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Exporting CSV…' })).toBeDisabled()
+  await expect.poll(() => Boolean(release)).toBe(true)
+  expect(attempts).toBe(2)
+  const downloading = page.waitForEvent('download')
+  release()
+  await downloading
+  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toBeEnabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('audit details show before and after values and exports follow selected scope', async ({ page }) => {
+  const csrf = await adminLogin(page)
+  const headers = { 'X-CSRFToken': csrf || '' }
+  const created = await page.request.post('/api/admin/teams/', {
+    headers, data: { local_name: 'Audit details', team_name: 'Before', status: 'ACTIVE', accent_color: '#123abc' },
+  })
+  expect(created.status()).toBe(201)
+  const team = await created.json()
+  expect((await page.request.patch(`/api/admin/teams/${team.id}/`, {
+    headers, data: { team_name: 'After' },
+  })).status()).toBe(200)
+  await page.goto('/control/audit')
+  const changeRow = page.getByRole('row').filter({ hasText: 'ADMIN_TEAM_UPDATE' }).filter({ hasText: `#${team.id}` })
+  const detailCell = changeRow.locator('.json-details')
+  await expect(detailCell).toHaveText(JSON.stringify({ changes: { team_name: { before: 'Before', after: 'After' } } }))
+  await expect(detailCell).toHaveCSS('text-overflow', 'ellipsis')
+  await expect(detailCell).toHaveCSS('white-space', 'nowrap')
+  expect(await detailCell.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  await page.getByRole('textbox', { name: 'Search audit log' }).fill(String(team.id))
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Search audit log' })).toHaveValue(String(team.id))
+  await page.getByLabel('Filter audit action').selectOption('ADMIN')
+  for (const scope of ['filtered', 'page']) {
+    await page.getByLabel('Export scope').selectOption(scope)
+    const requesting = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/admin/audit/export/')
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+    const request = await requesting
+    const params = new URL(request.url()).searchParams
+    expect(params.get('scope')).toBe(scope)
+    expect(params.get('q')).toBe(String(team.id))
+    expect(params.get('action')).toBe('ADMIN')
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe(`teamflow-audit-${scope}.csv`)
+    expect(await readFile(await download.path(), 'utf8')).toContain('Before')
+  }
+  await page.screenshot({ path: 'test-results-chrome/audit-details-scopes.png', fullPage: true })
+  expect((await page.request.delete(`/api/admin/teams/${team.id}/`, { headers })).status()).toBe(204)
 })

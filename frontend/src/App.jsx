@@ -1,59 +1,212 @@
+import { lazy } from 'react'
+import RoutePage from './components/RoutePage.jsx'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AdminShell from './components/AdminShell.jsx'
 import ManagerShell from './components/ManagerShell.jsx'
 import PublicLayout from './components/PublicLayout.jsx'
 import { RequireAdmin, RequireManager, RequireSupporter } from './components/RouteGuards.jsx'
-import AdminAnnouncements from './pages/admin/AdminAnnouncements.jsx'
-import AdminAudit from './pages/admin/AdminAudit.jsx'
-import AdminDashboard from './pages/admin/AdminDashboard.jsx'
-import AdminLogin from './pages/admin/AdminLogin.jsx'
-import AdminPlayers from './pages/admin/AdminPlayers.jsx'
-import AdminTeams from './pages/admin/AdminTeams.jsx'
-import AdminUsers from './pages/admin/AdminUsers.jsx'
-import ManagerDashboard from './pages/manager/ManagerDashboard.jsx'
-import RosterManagement from './pages/manager/RosterManagement.jsx'
-import TeamAssignment from './pages/manager/TeamAssignment.jsx'
-import ExploreTeams from './pages/public/ExploreTeams.jsx'
-import Home from './pages/public/Home.jsx'
-import Login from './pages/public/Login.jsx'
-import NotFound from './pages/public/NotFound.jsx'
-import Profile from './pages/public/Profile.jsx'
-import Register from './pages/public/Register.jsx'
-import TeamDetail from './pages/public/TeamDetail.jsx'
-import UserDashboard from './pages/public/UserDashboard.jsx'
 
+const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements.jsx'))
+const AdminAudit = lazy(() => import('./pages/admin/AdminAudit.jsx'))
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard.jsx'))
+const AdminLogin = lazy(() => import('./pages/admin/AdminLogin.jsx'))
+const AdminPlayers = lazy(() => import('./pages/admin/AdminPlayers.jsx'))
+const AdminTeams = lazy(() => import('./pages/admin/AdminTeams.jsx'))
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers.jsx'))
+const ManagerDashboard = lazy(() => import('./pages/manager/ManagerDashboard.jsx'))
+const RosterManagement = lazy(() => import('./pages/manager/RosterManagement.jsx'))
+const TeamAssignment = lazy(() => import('./pages/manager/TeamAssignment.jsx'))
+const ExploreTeams = lazy(() => import('./pages/public/ExploreTeams.jsx'))
+const Home = lazy(() => import('./pages/public/Home.jsx'))
+const Login = lazy(() => import('./pages/public/Login.jsx'))
+const NotFound = lazy(() => import('./pages/public/NotFound.jsx'))
+const Profile = lazy(() => import('./pages/public/Profile.jsx'))
+const Register = lazy(() => import('./pages/public/Register.jsx'))
+const TeamDetail = lazy(() => import('./pages/public/TeamDetail.jsx'))
+const UserDashboard = lazy(() => import('./pages/public/UserDashboard.jsx'))
 
 export default function App() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
-        <Route index element={<Home />} />
-        <Route path="teams" element={<ExploreTeams />} />
-        <Route path="teams/:slug" element={<TeamDetail />} />
-        <Route path="login" element={<Login />} />
-        <Route path="register" element={<Register />} />
-        <Route path="dashboard" element={<RequireSupporter><UserDashboard /></RequireSupporter>} />
-        <Route path="profile" element={<RequireSupporter><Profile /></RequireSupporter>} />
+        <Route
+          index
+          element={
+            <RoutePage>
+              <Home />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="teams"
+          element={
+            <RoutePage>
+              <ExploreTeams />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="teams/:slug"
+          element={
+            <RoutePage>
+              <TeamDetail />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="login"
+          element={
+            <RoutePage>
+              <Login />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="register"
+          element={
+            <RoutePage>
+              <Register />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="dashboard"
+          element={
+            <RequireSupporter>
+              <RoutePage>
+                <UserDashboard />
+              </RoutePage>
+            </RequireSupporter>
+          }
+        />
+        <Route
+          path="profile"
+          element={
+            <RequireSupporter>
+              <RoutePage>
+                <Profile />
+              </RoutePage>
+            </RequireSupporter>
+          }
+        />
       </Route>
 
-      <Route path="manager" element={<RequireManager><ManagerShell /></RequireManager>}>
-        <Route index element={<ManagerDashboard />} />
-        <Route path="roster" element={<RosterManagement />} />
-        <Route path="assignment" element={<TeamAssignment />} />
+      <Route
+        path="manager"
+        element={
+          <RequireManager>
+            <ManagerShell />
+          </RequireManager>
+        }
+      >
+        <Route
+          index
+          element={
+            <RoutePage>
+              <ManagerDashboard />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="roster"
+          element={
+            <RoutePage>
+              <RosterManagement />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="assignment"
+          element={
+            <RoutePage>
+              <TeamAssignment />
+            </RoutePage>
+          }
+        />
       </Route>
 
-      <Route path="control/login" element={<AdminLogin />} />
-      <Route path="control" element={<RequireAdmin><AdminShell /></RequireAdmin>}>
-        <Route index element={<AdminDashboard />} />
-        <Route path="teams" element={<AdminTeams />} />
-        <Route path="players" element={<AdminPlayers />} />
-        <Route path="users" element={<AdminUsers />} />
-        <Route path="announcements" element={<AdminAnnouncements />} />
-        <Route path="audit" element={<AdminAudit />} />
+      <Route
+        path="control/login"
+        element={
+          <RoutePage>
+            <AdminLogin />
+          </RoutePage>
+        }
+      />
+      <Route
+        path="control"
+        element={
+          <RequireAdmin>
+            <AdminShell />
+          </RequireAdmin>
+        }
+      >
+        <Route
+          index
+          element={
+            <RoutePage>
+              <AdminDashboard />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="teams"
+          element={
+            <RoutePage>
+              <AdminTeams />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="players"
+          element={
+            <RoutePage>
+              <AdminPlayers />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <RoutePage>
+              <AdminUsers />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="announcements"
+          element={
+            <RoutePage>
+              <AdminAnnouncements />
+            </RoutePage>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <RoutePage>
+              <AdminAudit />
+            </RoutePage>
+          }
+        />
       </Route>
 
-      <Route path="404" element={<NotFound />} />
-      <Route path="*" element={<NotFound />} />
+      <Route
+        path="404"
+        element={
+          <RoutePage>
+            <NotFound />
+          </RoutePage>
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <RoutePage>
+            <NotFound />
+          </RoutePage>
+        }
+      />
     </Routes>
   )
 }

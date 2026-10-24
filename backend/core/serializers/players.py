@@ -100,3 +100,21 @@ class AdminPlayerWriteSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         instance = Player.objects.select_for_update().get(pk=instance.pk)
         return super().update(instance, validated_data)
+
+
+class ManagerPlayerWriteSerializer(AdminPlayerWriteSerializer):
+    """Managers edit personal/squad details, never club ownership."""
+
+    class Meta(AdminPlayerWriteSerializer.Meta):
+        fields = [
+            "first_name", "last_name", "position", "jersey_number", "status",
+        ]
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict) and any(
+            field in data for field in ("team", "team_id", "id")
+        ):
+            raise serializers.ValidationError({
+                "detail": "Club ownership and player identity cannot be changed here.",
+            })
+        return super().to_internal_value(data)

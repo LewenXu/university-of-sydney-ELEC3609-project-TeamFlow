@@ -72,7 +72,7 @@ class AdministrationAdditionalOutcomeTests(TestCase):
         self.assertNotIn("refresh_token", response.cookies)
         self.assertFalse(AuditLog.objects.filter(actor=self.admin, action="ADMIN_LOGIN").exists())
 
-    def test_selected_account_details_include_profile_and_reject_absent_or_admin_accounts(self):
+    def test_selected_account_details_include_profile_and_website_admin(self):
         response = self.client.get(f"/api/admin/users/{self.supporter.pk}/")
         self.assertEqual(response.status_code, 200)
         expected = {
@@ -81,11 +81,12 @@ class AdministrationAdditionalOutcomeTests(TestCase):
             "avatar_color": "#123abc", "role": "USER", "is_active": True,
         }
         self.assertEqual({key: response.data[key] for key in expected}, expected)
-        for user_id in [999999, self.admin.pk]:
-            with self.subTest(user_id=user_id):
-                rejected = self.client.get(f"/api/admin/users/{user_id}/")
-                self.assertEqual(rejected.status_code, 404)
-                self.assertEqual(rejected.data, {"detail": "Supporter or manager account not found."})
+        missing = self.client.get("/api/admin/users/999999/")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.data, {"detail": "Account not found."})
+        administrator = self.client.get(f"/api/admin/users/{self.admin.pk}/")
+        self.assertEqual(administrator.status_code, 200)
+        self.assertEqual(administrator.data["role"], "ADMIN")
 
     def test_team_detail_reports_current_record_or_a_consistent_not_found_response(self):
         response = self.client.get(f"/api/admin/teams/{self.team.pk}/")

@@ -1,6 +1,5 @@
 import axios from 'axios'
 
-
 const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
@@ -43,10 +42,7 @@ api.interceptors.response.use(
   },
 )
 
-export function errorMessage(
-  error,
-  fallback = 'Something went wrong. Please try again.',
-) {
+export function errorMessage(error, fallback = 'Something went wrong. Please try again.') {
   const data = error?.response?.data
 
   if (typeof data?.detail === 'string') return data.detail
@@ -60,10 +56,7 @@ export function errorMessage(
 }
 
 export function isCanceled(error) {
-  return (
-    error?.code === 'ERR_CANCELED'
-    || error?.name === 'CanceledError'
-  )
+  return error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError'
 }
 
 export default api

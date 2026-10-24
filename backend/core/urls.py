@@ -15,6 +15,7 @@ from .views.managers import (
     ManagerDashboardView,
     ManagerLineupView,
     ManagerPlayerCreateView,
+    ManagerPlayerDetailView,
     ManagerReturnWaitlistView,
     ManagerRosterView,
     ManagerTeamAssignmentView,
@@ -50,6 +51,7 @@ urlpatterns = [
     path("manager/team/", ManagerTeamAssignmentView.as_view(), name="manager-team"),
     path("manager/roster/", ManagerRosterView.as_view(), name="manager-roster"),
     path("manager/players/", ManagerPlayerCreateView.as_view(), name="manager-player-create"),
+    path("manager/players/<int:player_id>/", ManagerPlayerDetailView.as_view(), name="manager-player-detail"),
     path("manager/lineup/", ManagerLineupView.as_view(), name="manager-lineup"),
     path(
         "manager/players/<int:player_id>/waitlist/",

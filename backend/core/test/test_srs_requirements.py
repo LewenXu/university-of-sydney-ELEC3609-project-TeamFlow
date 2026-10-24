@@ -228,7 +228,7 @@ class SrsAcceptanceTests(TestCase):
         self.assertEqual(ActiveSlot.objects.get(player=self.reserve).slot_number, 5)
         self.assertEqual(ActiveSlot.objects.get(player=self.first).slot_number, 1)
 
-    def test_adm_02_03_account_detail_edit_validation_and_no_privilege_changes(self):
+    def test_adm_02_03_account_detail_edit_validation_and_no_superuser_changes(self):
         self.as_user(self.admin)
         response = self.client.get(f"/api/admin/users/{self.supporter.id}/")
         self.assertEqual(response.status_code, 200)
@@ -243,7 +243,8 @@ class SrsAcceptanceTests(TestCase):
         response = self.client.patch(f"/api/admin/users/{self.supporter.id}/", {"first_name": "x" * 150, "phone_number": "x" * 24, "avatar_color": "#abcdef", "role": "ADMIN", "is_superuser": True}, format="json")
         self.assertEqual(response.status_code, 200)
         self.supporter.refresh_from_db()
-        self.assertEqual(self.supporter.role, CustomUser.Role.USER)
+        self.assertEqual(self.supporter.role, CustomUser.Role.ADMIN)
+        self.assertTrue(self.supporter.is_staff)
         self.assertFalse(self.supporter.is_superuser)
         self.assertEqual(len(self.supporter.first_name), 150)
 

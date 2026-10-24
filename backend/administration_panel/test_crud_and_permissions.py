@@ -163,7 +163,7 @@ class AdministrationCrudAndPermissionTests(TestCase):
         invalid = self.client.get("/api/admin/users/?page=bad&page_size=bad")
         clamped = self.client.get("/api/admin/users/?page=-4&page_size=500")
         self.assertEqual(searched.data["results"][0]["id"], self.supporter.id)
-        self.assertEqual(inactive.data["results"][0]["id"], self.inactive_supporter.id)
+        self.assertEqual({user["id"] for user in inactive.data["results"]}, {self.inactive_supporter.id, self.inactive_admin.id})
         self.assertEqual(invalid.data["page_size"], 10)
         self.assertEqual(clamped.data["page"], 1)
         self.assertEqual(clamped.data["page_size"], 100)
@@ -177,7 +177,7 @@ class AdministrationCrudAndPermissionTests(TestCase):
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(missing.status_code, 404)
-        self.assertEqual(self_deactivate.status_code, 403)
+        self.assertEqual(self_deactivate.status_code, 400)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_active)
 

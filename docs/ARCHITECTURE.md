@@ -33,6 +33,57 @@ The React SPA is split by user intent instead of sharing one overloaded screen:
 
 The manager and administrator shells are intentionally distinct. An administrator cannot authenticate through the public login API.
 
+### Route loading and public directory state
+
+`App.jsx` declares the 18 page modules through `React.lazy`. Layouts and
+role guards remain in the entry bundle. Each page uses the shared
+`RoutePage` suspense boundary inside its layout and, for protected pages,
+inside its role guard. The boundary is keyed by pathname so a newly opened
+page displays a loader while its module is pending, retaining surrounding
+navigation. Module-load failures reach the existing application error
+boundary, whose retry reloads the application. Backend permissions remain
+the authority for data access.
+
+`hooks/useTeamDirectory.js` owns the public directory request lifecycle;
+`ExploreTeams.jsx` owns the input and presentation. Non-empty searches are
+debounced by 220 ms. Changing the query cancels its previous timer/request,
+and an aborted response cannot publish results. State records both the
+query and refresh revision: a new query immediately hides mismatched data,
+while a refresh can keep results belonging to that same query.
+
+Search failure, successful empty results and refresh failure have separate
+UI states. A failed new search shows a retry rather than a no-results
+message. A failed refresh retains matching cards with a stale-data warning.
+Retry repeats the current query without navigating. This hook does not
+introduce a cross-page cache or a new dependency.
+
+### AJAX loading and post-write refresh
+
+`useApiResource` exposes separate operations for initial/retry loading and
+post-write refresh. Initial load failures retain the existing full-page
+error/retry flow. A failed post-write refresh keeps the last successful
+payload and reports a separate `refreshError`, preserving the confirmed
+mutation-success notice.
+
+Administrator teams, players, accounts and announcements, plus manager
+roster and appointment screens, display a shared refresh warning. The
+warning labels displayed data as potentially out of date; mutation
+controls are disabled while loading or until a successful read replaces
+the stale snapshot. Its refresh button repeats only reads, never the
+completed create/update/delete/appointment operation. These read failures
+do not get reported as failed writes or reopen a submitted form.
+
+Team rows and manager options load independently. Filtering or paging
+teams reloads only team rows. Assignment/replacement/withdrawal, removal
+of a managed team, and a managed team's non-ACTIVE transition refresh both
+resources. A failed dependency can be retried without refetching the
+resource that already succeeded. Player team options are likewise loaded
+independently using the complete paginated loader introduced earlier.
+
+Manager roster reads now use the same cancellation and retry helper;
+HTTP 409 still represents the existing no-active-team state. Public and
+read-only pages retain their existing initial-load error handling.
+
 ## Backend modules and responsibilities
 
 The API modules are grouped by business area. URL files import endpoint
@@ -211,8 +262,108 @@ published only after every page succeeds. A failed later page presents a
 retry instead of a partial selection list. The existing backend permission
 boundary and pagination limits remain unchanged.
 
-Audit page CSV export uses `utils/csv.js` for quoted cells, escaped quotes
-and CRLF row separators. Formula-like cell prefixes (including leading
-whitespace followed by `=`, `+`, `-` or `@`, and initial tab/newline controls)
-receive an apostrophe text prefix. Ordinary names and Unicode are preserved.
-This export remains scoped to the current audit page.
+Audit CSV export uses the administrator-only `GET /api/admin/audit/export/`
+endpoint. The all scope ignores filters; filtered and page scopes share the
+list query builder and ordering, with page scope matching list pagination.
+It captures the highest
+current event ID and streams all records up to that ID in newest-first order.
+`administration_panel/audit_csv.py` includes full JSON Details, quoted cells,
+escaped quotes, CRLF separators and a UTF-8 BOM for spreadsheet compatibility.
+Formula-like cell prefixes receive an apostrophe text prefix. Actors are joined
+in the export query to avoid per-row database lookups. The frontend downloads
+the response as a Blob, disables duplicate requests, cancels on unmount and
+shows a retryable error if the download request fails.
+
+Editable-value snapshots in `core/audit.py` use an explicit field allowlist.
+Administrator account/player/team/announcement updates and manager player
+updates capture before/after differences under `details.changes` within the
+write transaction. Credentials are excluded and unchanged fields are omitted.
+The audit table shows compact JSON on one line with an ellipsis and a full-value
+hover title. CSV retains the complete stored JSON; legacy events
+are preserved without inventing historical values.
+
+
+### Frontend source organization and accessibility
+
+JavaScript, JSX and CSS under `frontend/src` share the pinned Prettier
+configuration in `frontend/.prettierrc.json`. Run `npm run format` to apply
+it and `npm run format:check` to verify it. Stylesheets retain their existing
+selectors, declaration order and media-query structure; this change formats
+them without a visual redesign.
+
+`components/admin/TeamForm.jsx`, `PlayerForm.jsx`, `UserDialog.jsx` and
+`ManagerAssignmentDialog.jsx` render the administrator dialogs. Their parent
+pages own requests, mutation/refresh state and form values. The dialogs
+receive values and callbacks and continue to use `AccessibleModal` for focus
+containment, Escape handling and focus restoration. API operations remain in
+the parent pages, so extracting markup does not introduce duplicate requests.
+
+The team, player, account and audit lists retain their CSS grid layout and
+expose ARIA table, row, columnheader and cell roles. Search and filter controls
+have explicit accessible names, including the public club-directory search.
+These roles describe tables with interactive controls; they do not introduce
+a keyboard-managed ARIA grid.
+
+
+### Optional weather resilience and observation time
+
+`core/external_api.py` validates persisted snapshots through the same
+field/type boundary as incoming provider data. Invalid cache contents are
+ignored and replaced only after a valid fetch. HTTP protocol failures,
+including truncated response reads, use the existing stale/unavailable
+fallback and failure cooldown. Programmer and database errors are not
+blanket-caught as provider outages.
+
+Weather responses distinguish `observed_at` (the provider's observation)
+from `fetched_at` (local snapshot save time) and `expires_at` (cache TTL).
+Naive provider timestamps use Australia/Sydney, matching the outgoing
+request, and receive the appropriate daylight-saving offset.
+
+`components/MatchdayWeather.jsx` owns its independent request through
+`useApiResource`. It displays the observation in Sydney time, labels stale
+conditions, and offers a retry when stale or unavailable. Failed refreshes
+retain the previously displayed conditions. Requests are cancelled on
+unmount; slow weather does not block home data or club navigation. Retry
+respects backend cache/lease/cooldown decisions and cannot force duplicate
+upstream calls.
+
+
+### Manager player CRUD
+
+The complete roster exposes edit/delete controls for every signed player,
+including players in the active five. `components/manager/ManagerPlayerForm`
+shares signing/editing presentation while `RosterManagement` owns mutation
+state and requests. Validation failures retain input and focus their error
+inside the dialog. Confirmed writes use the existing preserve-data refresh
+flow, so read failure cannot repeat a successful update or delete.
+
+`ManagerPlayerDetailView` scopes reads to the manager's active club.
+`ManagerPlayerWriteSerializer` reuses player-field validation and excludes
+ownership controls. `LeagueService.update_player` and `delete_player`
+recheck the active manager/appointment and lock the current player inside a
+transaction. Model lifecycle hooks remove incompatible active slots after
+status changes; deletion cascades to the active slot. The view includes its
+audit write in the mutation transaction. These edit/delete features extend
+the manager tools; Return to waitlist retains its original non-deleting role.
+
+
+### Administrator account role transitions
+
+`UserDialog` exposes Supporter/Manager choices for creation and additionally
+Administrator when editing an existing account. Promotion requests collect a manager ID; existing manager IDs
+are displayed read-only. A confirmation explains session revocation and,
+when leaving Manager, appointment removal. The existing preserve-data refresh flow
+keeps a successful update separate from a failed directory reload.
+
+`AdminUserUpdateSerializer` validates the target role and manager-ID rules,
+then rechecks current state under the account lock. Promotion saves the new
+role and creates an unassigned manager profile. Leaving Manager locks the assigned
+team/profile, removes the profile, and then changes the account role,
+respecting model invariants and preserving team/player/lineup records.
+All old login sessions are revoked only when the role changes. The existing
+view transaction includes audit insertion, so failed audit writes roll back
+the role, profile, appointment and session changes together. Website administrator transitions synchronize `is_staff` without granting
+superuser access. Non-superuser administrators remain listed and editable.
+Before target-account updates, the view locks administrator rows in primary
+key order and rechecks the acting account's authority. Self-demotion and
+self-deactivation are rejected; superusers remain outside the website panel.

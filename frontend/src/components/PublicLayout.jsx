@@ -1,22 +1,8 @@
 import { useState } from 'react'
-import {
-  FiGrid,
-  FiLogIn,
-  FiMenu,
-  FiShield,
-  FiUser,
-  FiUsers,
-  FiX,
-} from 'react-icons/fi'
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useNavigate,
-} from 'react-router-dom'
+import { FiGrid, FiLogIn, FiMenu, FiShield, FiUser, FiUsers, FiX } from 'react-icons/fi'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext.jsx'
 import InlineAlert from './InlineAlert.jsx'
-
 
 export default function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -47,11 +33,7 @@ export default function PublicLayout() {
   return (
     <div className="site-shell">
       <header className="site-header">
-        <Link
-          to="/"
-          className="brand"
-          onClick={() => setMenuOpen(false)}
-        >
+        <Link to="/" className="brand" onClick={() => setMenuOpen(false)}>
           <span className="brand-mark">
             <i />
             <i />
@@ -72,39 +54,27 @@ export default function PublicLayout() {
         </button>
 
         <nav className={menuOpen ? 'site-nav open' : 'site-nav'}>
-          <NavLink
-            to="/teams"
-            onClick={() => setMenuOpen(false)}
-          >
+          <NavLink to="/teams" onClick={() => setMenuOpen(false)}>
             <FiUsers />
             Explore teams
           </NavLink>
 
           {user?.role === 'USER' && (
-            <NavLink
-              to="/dashboard"
-              onClick={() => setMenuOpen(false)}
-            >
+            <NavLink to="/dashboard" onClick={() => setMenuOpen(false)}>
               <FiGrid />
               My dashboard
             </NavLink>
           )}
 
           {user?.role === 'MANAGER' && (
-            <NavLink
-              to="/manager"
-              onClick={() => setMenuOpen(false)}
-            >
+            <NavLink to="/manager" onClick={() => setMenuOpen(false)}>
               <FiShield />
               Manager workspace
             </NavLink>
           )}
 
           {user?.role === 'ADMIN' && (
-            <NavLink
-              to="/control"
-              onClick={() => setMenuOpen(false)}
-            >
+            <NavLink to="/control" onClick={() => setMenuOpen(false)}>
               <FiShield />
               Control panel
             </NavLink>
@@ -112,10 +82,7 @@ export default function PublicLayout() {
 
           {user ? (
             <div className="nav-user">
-              <span
-                className="avatar small"
-                style={{ '--avatar': user.avatar_color }}
-              >
+              <span className="avatar small" style={{ '--avatar': user.avatar_color }}>
                 {user.display_name.slice(0, 2).toUpperCase()}
               </span>
 
@@ -151,10 +118,7 @@ export default function PublicLayout() {
 
       <main>
         {logoutError && (
-          <InlineAlert
-            type="error"
-            onClose={() => setLogoutError('')}
-          >
+          <InlineAlert type="error" onClose={() => setLogoutError('')}>
             {logoutError}
           </InlineAlert>
         )}
@@ -178,28 +142,18 @@ export default function PublicLayout() {
         <div className="footer-links">
           <Link to="/teams">Teams</Link>
 
-          <a
-            href="/services/league.xml"
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a href="/services/league.xml" target="_blank" rel="noreferrer">
             XML service
           </a>
 
-          <a
-            href="/services/league.soap"
-            target="_blank"
-            rel="noreferrer"
-          >
+          <a href="/services/league.soap" target="_blank" rel="noreferrer">
             SOAP service
           </a>
 
           <Link to="/control/login">Administration</Link>
         </div>
 
-        <p>
-          © 2026 TeamFlow · Built for transparent, secure league operations.
-        </p>
+        <p>© 2026 TeamFlow · Built for transparent, secure league operations.</p>
       </footer>
     </div>
   )
