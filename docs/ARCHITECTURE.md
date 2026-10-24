@@ -193,3 +193,26 @@ remain the authority for access; the frontend state handling does not
 change those backend rules. Public and administrator login endpoints
 already share `core/api/auth.py` for login completion while keeping their
 separate role checks and entry points.
+
+### Administrator resource integrity
+
+User, team, player, announcement and manager-appointment mutations include
+their audit insertion in the same database transaction. A failed audit
+write rolls back the resource change and dependent lifecycle writes, such
+as lineup cleanup, manager replacement and account-session revocation.
+Appointment error translation runs outside its atomic block, so a handled
+integrity error cannot accidentally commit the preceding appointment.
+Account/team creation validates input before opening the write transaction;
+save-time conflict checks remain inside the serializer's transaction.
+
+The player editor loads all pages of the administrator team directory via
+`api/admin.js`. Options are loaded independently of player filters and are
+published only after every page succeeds. A failed later page presents a
+retry instead of a partial selection list. The existing backend permission
+boundary and pagination limits remain unchanged.
+
+Audit page CSV export uses `utils/csv.js` for quoted cells, escaped quotes
+and CRLF row separators. Formula-like cell prefixes (including leading
+whitespace followed by `=`, `+`, `-` or `@`, and initial tab/newline controls)
+receive an apostrophe text prefix. Ordinary names and Unicode are preserved.
+This export remains scoped to the current audit page.

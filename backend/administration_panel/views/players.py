@@ -1,5 +1,6 @@
 """Players views for the administrator application."""
 
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.response import Response
@@ -38,6 +39,7 @@ class AdminPlayerListView(APIView):
             queryset = queryset.filter(status_id=Player.Status[state])
         return paginated_response(request, queryset, PlayerSerializer)
 
+    @transaction.atomic
     def post(self, request):
         serializer = AdminPlayerWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,6 +60,7 @@ class AdminPlayerListView(APIView):
 class AdminPlayerDetailView(APIView):
     permission_classes = [IsPlatformAdmin]
 
+    @transaction.atomic
     def patch(self, request, player_id):
         player = Player.objects.filter(pk=player_id).first()
         if not player:
@@ -81,6 +84,7 @@ class AdminPlayerDetailView(APIView):
         )
         return Response(PlayerSerializer(player).data)
 
+    @transaction.atomic
     def delete(self, request, player_id):
         player = Player.objects.filter(pk=player_id).first()
         if not player:

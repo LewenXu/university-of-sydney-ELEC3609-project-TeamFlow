@@ -1,7 +1,7 @@
 """Managers views for the administrator application."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -42,45 +42,46 @@ class AdminManagerAssignmentView(APIView):
             )
         action = request.data.get("action", "assign")
         try:
-            if action == "withdraw":
-                LeagueService.withdraw_manager(manager)
-                audit(
-                    request,
-                    "ADMIN_MANAGER_WITHDRAW",
-                    "MANAGER",
-                    manager.id,
-                )
-            elif action in ["assign", "replace"]:
-                team_id = parse_positive_integer(
-                    request.data.get("team_id"),
-                    field_name="team_id",
-                )
-                team = Team.objects.filter(pk=team_id).first()
-                if not team:
-                    return Response(
-                        {"detail": "Team not found."},
-                        status=status.HTTP_404_NOT_FOUND,
+            with transaction.atomic():
+                if action == "withdraw":
+                    LeagueService.withdraw_manager(manager)
+                    audit(
+                        request,
+                        "ADMIN_MANAGER_WITHDRAW",
+                        "MANAGER",
+                        manager.id,
                     )
-                if action == "replace":
-                    LeagueService.replace_team_manager(manager, team)
+                elif action in ["assign", "replace"]:
+                    team_id = parse_positive_integer(
+                        request.data.get("team_id"),
+                        field_name="team_id",
+                    )
+                    team = Team.objects.filter(pk=team_id).first()
+                    if not team:
+                        return Response(
+                            {"detail": "Team not found."},
+                            status=status.HTTP_404_NOT_FOUND,
+                        )
+                    if action == "replace":
+                        LeagueService.replace_team_manager(manager, team)
+                    else:
+                        LeagueService.assign_manager_to_team(manager, team)
+                    audit(
+                        request,
+                        (
+                            "ADMIN_MANAGER_REPLACE"
+                            if action == "replace"
+                            else "ADMIN_MANAGER_ASSIGN"
+                        ),
+                        "MANAGER",
+                        manager.id,
+                        team_id=team.id,
+                    )
                 else:
-                    LeagueService.assign_manager_to_team(manager, team)
-                audit(
-                    request,
-                    (
-                        "ADMIN_MANAGER_REPLACE"
-                        if action == "replace"
-                        else "ADMIN_MANAGER_ASSIGN"
-                    ),
-                    "MANAGER",
-                    manager.id,
-                    team_id=team.id,
-                )
-            else:
-                return Response(
-                    {"detail": "Unsupported action."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                    return Response(
+                        {"detail": "Unsupported action."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
         except DjangoValidationError as exc:
             return validation_error_response(exc)
         except IntegrityError:

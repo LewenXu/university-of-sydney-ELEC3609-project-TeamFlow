@@ -34,14 +34,15 @@ class AdminTeamListView(APIView):
     def post(self, request):
         serializer = TeamWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        team = serializer.save()
-        audit(request, "ADMIN_TEAM_CREATE", "TEAM", team.id)
-        team.player_count = 0
-        team.active_count = 0
-        return Response(
-            TeamSerializer(team, context={"request": request}).data,
-            status=status.HTTP_201_CREATED,
-        )
+        with transaction.atomic():
+            team = serializer.save()
+            audit(request, "ADMIN_TEAM_CREATE", "TEAM", team.id)
+            team.player_count = 0
+            team.active_count = 0
+            return Response(
+                TeamSerializer(team, context={"request": request}).data,
+                status=status.HTTP_201_CREATED,
+            )
 
 
 class AdminTeamDetailView(APIView):

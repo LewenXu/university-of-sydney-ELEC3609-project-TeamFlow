@@ -1,5 +1,6 @@
 """Announcements views for the administrator application."""
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -25,6 +26,7 @@ class AdminAnnouncementListView(APIView):
             queryset = queryset.filter(status=state)
         return paginated_response(request, queryset, AnnouncementSerializer)
 
+    @transaction.atomic
     def post(self, request):
         serializer = AnnouncementWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -53,6 +55,7 @@ class AdminAnnouncementListView(APIView):
 class AdminAnnouncementDetailView(APIView):
     permission_classes = [IsPlatformAdmin]
 
+    @transaction.atomic
     def patch(self, request, announcement_id):
         announcement = Announcement.objects.filter(
             pk=announcement_id,
@@ -83,6 +86,7 @@ class AdminAnnouncementDetailView(APIView):
         )
         return Response(AnnouncementSerializer(announcement).data)
 
+    @transaction.atomic
     def delete(self, request, announcement_id):
         announcement = Announcement.objects.filter(
             pk=announcement_id,

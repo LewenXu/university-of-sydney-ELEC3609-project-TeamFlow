@@ -52,18 +52,19 @@ class AdminUserListView(APIView):
     def post(self, request):
         serializer = AdminUserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        audit(
-            request,
-            "ADMIN_USER_CREATE",
-            "USER",
-            user.id,
-            role=user.role,
-        )
-        return Response(
-            UserSerializer(user).data,
-            status=status.HTTP_201_CREATED,
-        )
+        with transaction.atomic():
+            user = serializer.save()
+            audit(
+                request,
+                "ADMIN_USER_CREATE",
+                "USER",
+                user.id,
+                role=user.role,
+            )
+            return Response(
+                UserSerializer(user).data,
+                status=status.HTTP_201_CREATED,
+            )
 
 
 class AdminUserDetailView(APIView):
