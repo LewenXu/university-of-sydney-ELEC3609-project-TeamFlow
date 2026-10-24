@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { FiArrowRight, FiDatabase, FiLock, FiShield } from 'react-icons/fi'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { FiArrowLeft, FiArrowRight, FiDatabase, FiLock, FiShield } from 'react-icons/fi'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../../api/client.js'
 import { useAuth } from '../../components/AuthContext.jsx'
 import InlineAlert from '../../components/InlineAlert.jsx'
@@ -108,12 +108,9 @@ export default function AdminLogin() {
               </>
             )}
           </button>
-          <div className="admin-demo">
-            <b>Demo administrator</b>
-            <span>admin@teamflow.demo</span>
-            <span>Admin@12345</span>
-          </div>
-          <a href="/">← Return to public platform</a>
+          <Link className="button full auth-entry-button" to="/">
+            <FiArrowLeft /> Return to public platform
+          </Link>
         </form>
       </section>
     </div>

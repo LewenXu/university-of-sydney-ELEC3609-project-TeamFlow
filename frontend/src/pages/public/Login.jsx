@@ -102,16 +102,11 @@ export default function Login() {
               )}
             </button>
           </form>
-          <div className="demo-credentials">
-            <strong>Demo access</strong>
-            <span>Supporter: fan@teamflow.demo / Fan@12345</span>
-            <span>Manager: 12345 / Manager@123</span>
-          </div>
           <p className="auth-switch">
             New to TeamFlow? <Link to="/register">Create an account</Link>
           </p>
-          <Link className="admin-entry" to="/control/login">
-            <FiShield /> Administrator sign-in
+          <Link className="button full auth-entry-button" to="/control/login">
+            <FiShield /> Administrator sign-in <FiArrowRight />
           </Link>
         </div>
       </section>

@@ -1014,29 +1014,9 @@
 .admin-login-form .button {
   margin-top: 5px;
 }
-.admin-login-form form > a {
-  display: block;
-  margin-top: 21px;
-  color: var(--ink-500);
-  font-size: 9px;
-  text-align: center;
+.admin-login-form .auth-entry-button {
+  margin-top: 22px;
 }
-.admin-demo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px 9px;
-  border: 1px solid #bfdbfe;
-  border-radius: 9px;
-  margin-top: 15px;
-  padding: 11px;
-  color: #31598e;
-  background: #eff6ff;
-  font-size: 8px;
-}
-.admin-demo b {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 1150px) {
   .admin-stat-grid {
     grid-template-columns: repeat(2, 1fr);

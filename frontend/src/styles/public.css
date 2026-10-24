@@ -1261,21 +1261,6 @@
 .register-form {
   grid-template-columns: 1fr 1fr;
 }
-.demo-credentials {
-  display: grid;
-  gap: 3px;
-  border: 1px solid #bfdbfe;
-  border-radius: 10px;
-  margin-top: 17px;
-  padding: 12px 14px;
-  color: #31598e;
-  background: #eff6ff;
-  font-size: 10px;
-}
-.demo-credentials strong {
-  margin-bottom: 3px;
-  font-size: 11px;
-}
 .auth-switch {
   margin-top: 22px;
   text-align: center;
@@ -1283,18 +1268,6 @@
 .auth-switch a {
   color: var(--blue-600);
   font-weight: 800;
-}
-.admin-entry {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border-top: 1px solid var(--ink-100);
-  margin-top: 20px;
-  padding-top: 18px;
-  color: var(--ink-500);
-  font-size: 10px;
-  font-weight: 700;
 }
 .register-benefits {
   display: grid;
