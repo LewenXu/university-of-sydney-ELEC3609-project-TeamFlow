@@ -265,17 +265,21 @@ class EmailSaveConflictTests(SaveTimeConflictBase):
         self.assertNotIn("refresh_token", response.cookies)
 
     def check_admin_create(self, *, blind):
-        original = AdminUserCreateSerializer.create
+        original = AdminUserCreateSerializer.is_valid
         before = self.counts()
         self.client.force_authenticate(user=self.admin)
 
-        def occupied_after_validation(serializer, validated_data):
+        def occupied_after_validation(serializer, *args, **kwargs):
+            result = original(serializer, *args, **kwargs)
+            validated_data = serializer.validated_data
+            # This rival write precedes the resource transaction, so a failed
+            # request cannot roll it back as if it were its own work.
             self.occupy_email(validated_data["email"])
-            return original(serializer, validated_data)
+            return result
 
         with patch.object(
             AdminUserCreateSerializer,
-            "create",
+            "is_valid",
             new=occupied_after_validation,
         ), blind_account_check(blind):
             response = self.client.post(
@@ -396,11 +400,15 @@ class ManagerIdSaveConflictTests(SaveTimeConflictBase):
         }
 
     def check_admin_create(self, *, blind):
-        original = AdminUserCreateSerializer.create
+        original = AdminUserCreateSerializer.is_valid
         before = self.counts()
         self.client.force_authenticate(user=self.admin)
 
-        def occupied_after_validation(serializer, validated_data):
+        def occupied_after_validation(serializer, *args, **kwargs):
+            result = original(serializer, *args, **kwargs)
+            validated_data = serializer.validated_data
+            # This rival write precedes the resource transaction, so a failed
+            # request cannot roll it back as if it were its own work.
             rival = CustomUser.objects.create_user(
                 username="id-rival",
                 email="id-rival@example.com",
@@ -410,11 +418,11 @@ class ManagerIdSaveConflictTests(SaveTimeConflictBase):
                 user=rival,
                 legacy_manager_id=validated_data["legacy_manager_id"],
             )
-            return original(serializer, validated_data)
+            return result
 
         with patch.object(
             AdminUserCreateSerializer,
-            "create",
+            "is_valid",
             new=occupied_after_validation,
         ), blind_account_check(blind):
             response = self.client.post(
@@ -460,22 +468,26 @@ class TeamIdentitySaveConflictTests(SaveTimeConflictBase):
         return data
 
     def check_create(self, *, blind):
-        original = TeamWriteSerializer.create
+        original = TeamWriteSerializer.is_valid
         before_audit = AuditLog.objects.count()
         self.client.force_authenticate(user=self.admin)
 
-        def occupied_after_validation(serializer, validated_data):
+        def occupied_after_validation(serializer, *args, **kwargs):
+            result = original(serializer, *args, **kwargs)
+            validated_data = serializer.validated_data
+            # This rival write precedes the resource transaction, so a failed
+            # request cannot roll it back as if it were its own work.
             # Same names, different slug: only unique_team_identity applies.
             Team.objects.create(
                 local_name=validated_data["local_name"],
                 team_name=validated_data["team_name"],
                 slug="race-identity-winner",
             )
-            return original(serializer, validated_data)
+            return result
 
         with patch.object(
             TeamWriteSerializer,
-            "create",
+            "is_valid",
             new=occupied_after_validation,
         ), blind_team_check(blind):
             response = self.client.post(

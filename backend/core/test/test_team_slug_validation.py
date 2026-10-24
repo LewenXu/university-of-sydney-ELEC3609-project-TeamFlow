@@ -189,22 +189,24 @@ class TeamSlugValidationTests(TestCase):
         self.assertEqual(Team.objects.count(), before_count)
 
     def test_create_collision_after_validation_returns_400(self):
-        original_create = TeamWriteSerializer.create
+        original_validate = TeamWriteSerializer.is_valid
         before_audit = AuditLog.objects.count()
 
-        def create_after_competitor(serializer, validated_data):
+        def validate_before_competitor(serializer, *args, **kwargs):
+            result = original_validate(serializer, *args, **kwargs)
+            validated_data = serializer.validated_data
             # Simulate another request occupying the slug after validation.
             Team.objects.create(
                 local_name="Race",
                 team_name="Create winner",
                 slug=validated_data["slug"],
             )
-            return original_create(serializer, validated_data)
+            return result
 
         with patch.object(
             TeamWriteSerializer,
-            "create",
-            new=create_after_competitor,
+            "is_valid",
+            new=validate_before_competitor,
         ):
             response = self.client.post(
                 "/api/admin/teams/",

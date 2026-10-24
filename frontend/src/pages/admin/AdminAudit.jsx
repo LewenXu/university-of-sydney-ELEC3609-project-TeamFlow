@@ -5,6 +5,7 @@ import LoadError from '../../components/LoadError.jsx'
 import PageLoader from '../../components/PageLoader.jsx'
 import Pagination from '../../components/Pagination.jsx'
 import useApiResource from '../../hooks/useApiResource.js'
+import { rowsToCsv } from '../../utils/csv.js'
 
 
 export default function AdminAudit() {
@@ -21,8 +22,8 @@ export default function AdminAudit() {
   const exportCsv = () => {
     const header = ['Timestamp', 'Actor', 'Action', 'Entity', 'Entity ID', 'IP address']
     const rows = payload.results.map((event) => [event.created_at, event.actor_name, event.action, event.entity_type, event.entity_id, event.ip_address || ''])
-    const csv = [header, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    const csv = rowsToCsv([header, ...rows])
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a'); link.href = url; link.download = `teamflow-audit-page-${payload.page}.csv`; link.click(); URL.revokeObjectURL(url)
   }
 

@@ -1,5 +1,41 @@
 # Testing and Verification
 
+## Administrator Panel Verification — 2026-10-24
+
+Verified working tree on branch `fix/fix-admin-panel`.
+
+- All 290 backend tests passed, including eight new audit transaction
+  cases covering player/announcement CRUD, account creation/deactivation,
+  team lifecycle changes, manager assign/replace/withdraw, a caught audit
+  integrity error, and successful mutation plus audit insertion.
+- Combined application line/branch coverage: 99% (1901 statements and
+  388 branches, excluding tests and migration source). The existing one
+  missed statement and partial branch remain in `core/services.py`.
+- Audit fault injection writes an audit row and then raises an exception;
+  snapshots verify rollback of both business and audit rows, lineup
+  cleanup, appointments and token/session changes.
+- Existing deterministic account/team conflict tests inject the rival
+  record after field validation and before the mutation transaction.
+  Their original field-error and preservation assertions remain intact.
+  These are simulated competing writes, not additional concurrency tests.
+- Four CSV unit tests passed using `npm run test:unit`, covering formula
+  prefixes, whitespace/control prefixes, CSV quoting, Unicode and CRLF rows.
+- Frontend ESLint and production build passed. Django system checks
+  passed; no migration changes were detected.
+- Three targeted Chrome cases passed: real registration/filtering/editing
+  with a team beyond the first 100 options; later-page failure and retry;
+  and audit-page CSV download with formula-like and quoted actor names.
+- Complete installed Google Chrome suite: 40/40 passed with `--retries=0`.
+  Spawned services stopped successfully. Chromium and Firefox were not
+  rerun for this change.
+- The pagination browser test creates and cleans up 101 teams in the
+  disposable test database. Ordinary player filtering does not refetch
+  the complete team-option list.
+
+Backend schema and role boundaries are unchanged. CSV tests check the
+generated text and downloaded file; no spreadsheet application was driven
+as part of these tests. Older records below apply to their stated revisions.
+
 ## Authentication Session Recovery Verification — 2026-10-23
 
 Verified working tree on branch
