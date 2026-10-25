@@ -74,7 +74,7 @@ Relevant acceptance test files include:
 - [SRS requirements](../backend/core/test/test_srs_requirements.py)
 - [Concurrency](../backend/core/test/test_srs_concurrency.py)
 - [Schema migrations](../backend/core/test/test_srs_migrations.py)
-- [Administrator CRUD and permissions](../backend/administration_panel/test_crud_and_permissions.py)
+- [Administrator CRUD and permissions](../backend/administration_panel/test/test_crud_and_permissions.py)
 - [Browser SRS flows](../frontend/e2e/srs.spec.js)
 
 This mapping identifies the implementation and supporting evidence.
