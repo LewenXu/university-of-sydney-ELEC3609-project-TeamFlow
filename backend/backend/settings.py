@@ -116,7 +116,7 @@ DATABASES = {
     }
 }
 
-# DRF throttles must be shared by all Gunicorn workers. A filesystem cache is
+# DRF throttles must be shared by all application workers. A filesystem cache is
 # dependency-free, works with SQLite, and is persisted in Docker's data volume.
 CACHE_DIR = Path(os.environ.get("TEAMFLOW_CACHE_DIR", BASE_DIR / "cache"))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -142,9 +142,12 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(os.environ.get("TEAMFLOW_STATIC_ROOT", BASE_DIR / "staticfiles"))
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("TEAMFLOW_MEDIA_ROOT", BASE_DIR / "media"))
+if IS_PRODUCTION:
+    FILE_UPLOAD_PERMISSIONS = 0o640
+    FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o750
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "core.CustomUser"
 
