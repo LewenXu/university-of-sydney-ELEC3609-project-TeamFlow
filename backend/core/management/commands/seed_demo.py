@@ -1,4 +1,5 @@
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -75,6 +76,11 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        if settings.IS_PRODUCTION:
+            raise CommandError(
+                "seed_demo creates publicly documented passwords and is disabled in production. "
+                "Use create_web_admin and create application data through the website."
+            )
         for code, label in Player.Position.choices:
             PositionType.objects.get_or_create(pk=code, defaults={"label": label})
         for code, label in Player.Status.choices:

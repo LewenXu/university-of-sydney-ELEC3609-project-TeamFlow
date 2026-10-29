@@ -109,6 +109,7 @@ Thu-13-16-Group09/
 
 Further documentation:
 
+- [A3 EC2 deployment with Nginx, uWSGI and systemd](docs/DEPLOYMENT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [API reference](docs/API.md)
 - [Testing and verification](docs/TESTING.md)
@@ -267,7 +268,8 @@ python manage.py runserver 127.0.0.1:8000
 Keep this terminal running. Django listens on
 `http://127.0.0.1:8000`.
 
-Gunicorn is used by the Docker/Linux runtime. Local Windows development
+Gunicorn is used by the optional local Docker demo. The A3 EC2 deployment
+uses uWSGI; see `docs/DEPLOYMENT.md`. Local Windows development
 uses Django's `runserver`.
 
 ### 3. Start React in another terminal
@@ -326,7 +328,9 @@ The separate two-terminal startup instructions are also supported.
 | `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost,testserver` | Comma-separated host names; explicitly configure in production |
 | `FRONTEND_ORIGINS` | Local Vite origins | Comma-separated CORS/CSRF origins; production values must use HTTPS |
 | `TEAMFLOW_DB_PATH` | `backend/db.sqlite3` | SQLite database path |
-| `TEAMFLOW_CACHE_DIR` | `backend/cache` | Shared file cache for throttles across Gunicorn workers |
+| `TEAMFLOW_CACHE_DIR` | `backend/cache` | Shared file cache for throttles across application workers |
+| `TEAMFLOW_STATIC_ROOT` | `backend/staticfiles` | Collected backend static files served by Nginx |
+| `TEAMFLOW_MEDIA_ROOT` | `backend/media` | Uploaded media directory served by Nginx |
 | `TEAMFLOW_TIME_ZONE` | `Australia/Sydney` | Django time zone |
 | `TEAMFLOW_SECURE_COOKIES` | Production-aware | Enables secure session, CSRF, and JWT cookies; required in production |
 | `TEAMFLOW_SSL_REDIRECT` | Production-aware | Redirects public traffic to HTTPS; required in production |

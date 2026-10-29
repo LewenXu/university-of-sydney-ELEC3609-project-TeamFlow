@@ -1,0 +1,28 @@
+[Unit]
+Description=TeamFlow Django application served by uWSGI
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=teamflow
+Group=www-data
+WorkingDirectory=/srv/teamflow/backend
+EnvironmentFile=/etc/teamflow/teamflow.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/teamflow/.venv/bin/uwsgi --ini /srv/teamflow/deploy/ec2/uwsgi.ini
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=70
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/teamflow /var/cache/teamflow /var/www/teamflow/media
+
+[Install]
+WantedBy=multi-user.target
